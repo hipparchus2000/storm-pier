@@ -376,9 +376,11 @@ function multiply(a,b){const o=new Float32Array(16);
 function viewMatrix(px,py,pz,yaw,pitch,roll){
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const m=new Float32Array(16);
-  m[0]=cy;m[1]=sp*sy;m[2]=-cp*sy;
-  m[4]=0;m[5]=cp;m[6]=sp;
-  m[8]=sy;m[9]=-sp*cy;m[10]=cp*cy;m[15]=1;
+  /* pitch sign must match lookDir(): forward=(sy*cp,sp,-cy*cp), so the
+     shooting ray projects to screen centre (crosshair) at any pitch */
+  m[0]=cy;m[1]=-sp*sy;m[2]=-cp*sy;
+  m[4]=0;m[5]=cp;m[6]=-sp;
+  m[8]=sy;m[9]=sp*cy;m[10]=cp*cy;m[15]=1;
   m[12]=-(m[0]*px+m[4]*py+m[8]*pz);
   m[13]=-(m[1]*px+m[5]*py+m[9]*pz);
   m[14]=-(m[2]*px+m[6]*py+m[10]*pz);
@@ -1316,8 +1318,8 @@ function shoot(){
   if(player.ammo[player.weapon]<=0){beep(170,.06,'square',.05);startReload();player.cool=.25;return;}
   player.ammo[player.weapon]--;player.cool=w.rate;player.flash=.055;
   player.recoil=Math.min(1,player.recoil+(w.pellets>1?.85:.45));
-  player.kickP=(player.kickP||0)+w.kick*(1-adsT*0.45);player.pitch=clamp(player.pitch+w.kick*(1-adsT*0.45),-1.45,1.45);
-  player.yaw+=rand(-1,1)*w.kick*0.25;
+  /* recoil kick applied AFTER the pellets below, so this shot goes
+     exactly where the crosshair was when the trigger was pulled */
   noiseBurst(w.pellets>1?.28:(w.auto?.12:.2),w.pellets>1?.5:.34,w.pellets>1?700:1500);
   beep(w.pellets>1?120:w.auto?640:420,.08,'sawtooth',.05,-240);
   const o=eyePos(),spread=currentSpread();
@@ -1351,6 +1353,8 @@ function shoot(){
     else if(bestBarrel){hitAny=true;impactFX(end,'metal');damageBarrel(bestBarrel,w.dmg);}
     else if(bestT<w.range)impactFX(end,'world');
   }
+  player.kickP=(player.kickP||0)+w.kick*(1-adsT*0.45);player.pitch=clamp(player.pitch+w.kick*(1-adsT*0.45),-1.45,1.45);
+  player.yaw+=rand(-1,1)*w.kick*0.25;
   /* ejected casing */
   particles.push({kind:'casing',x:muzzle.x,y:muzzle.y+0.05,z:muzzle.z,
     vx:right.x*rand(1.2,1.9),vy:rand(1.6,2.3),vz:right.z*rand(1.2,1.9),t:.8,col:[.85,.65,.25],rot:rand(0,6)});
@@ -2169,6 +2173,25 @@ window.StormpierTest={
     for(let i=0;i<20&&!st.dead;i++){player.cool=0;shoot();
       for(let k=0;k<12;k++){const rec=Math.min(player.kickP||0,0.016*0.55);player.kickP-=rec;player.pitch-=rec;}}
     ok('sustained fire kills (recoil recovers)',st.dead);
+    /* crosshair truth: a point on the shooting ray must project to
+       screen centre at any yaw/pitch (regression: view pitch sign) */
+    ok('crosshair ray projects to screen centre',(()=>{
+      for(const yw of[-1.2,0,0.7,2.9])for(const pt of[-0.6,-0.054,0,0.25,0.8]){
+        player.x=3;player.z=-4;player.y=0;player.lean=0;player.yaw=yw;player.pitch=pt;
+        const o=eyePos(),d=lookDir(0);
+        const mvp=multiply(perspective(1.2,1.6,0.08,900),
+          viewMatrix(o.x,o.y,o.z,yw,pt,0));
+        const px=o.x+d.x*20,py=o.y+d.y*20,pz=o.z+d.z*20;
+        const cx=mvp[0]*px+mvp[4]*py+mvp[8]*pz+mvp[12];
+        const cy2=mvp[1]*px+mvp[5]*py+mvp[9]*pz+mvp[13];
+        const cw=mvp[3]*px+mvp[7]*py+mvp[11]*pz+mvp[15];
+        if(Math.abs(cx/cw)>1e-4||Math.abs(cy2/cw)>1e-4)return false;
+      }return true;})());
+    /* crosshair on torso at 15m (pitch down to 1.08m) must hit torso */
+    {const ct=enemies[0];ct.dead=false;ct.hp=100;ct.x=player.x;ct.z=player.z-15;
+     player.yaw=0;player.pitch=Math.atan2(1.08-eyePos().y,15);player.kickP=0;adsT=1;
+     const chp=ct.hp;player.cool=0;shoot();
+     ok('crosshair on torso hits torso',ct.hp<chp);adsT=0;}
     adsT=0;
     ok('hip spread wider than ADS',(()=>{const a=currentSpread();adsT=1;const b=currentSpread();adsT=0;return a>b;})());
     /* barrel explosion damages nearby enemy */
