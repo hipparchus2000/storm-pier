@@ -12,12 +12,13 @@ namespace Stormpier {
       g.GetComponent<Renderer>().sharedMaterial=m; return g; }
     public static GameObject Build(EnemyKind kind){
       var root=new GameObject("Enemy_"+kind);
-      Color uniform = kind==EnemyKind.Heavy?new Color(.16f,.17f,.20f):
-                      kind==EnemyKind.Marksman?new Color(.24f,.30f,.20f):
-                      kind==EnemyKind.Rusher?new Color(.45f,.22f,.16f):new Color(.28f,.33f,.26f);
-      var uni=Mat(uniform), vest=Mat(new Color(.12f,.13f,.12f)),
+      Color uniform = kind==EnemyKind.Heavy?new Color(.44f,.46f,.54f):
+                      kind==EnemyKind.Marksman?new Color(.46f,.60f,.68f):
+                      kind==EnemyKind.Rusher?new Color(.66f,.44f,.28f):new Color(.46f,.58f,.44f);
+      var uni=Mat(uniform), vest=Mat(new Color(.32f,.36f,.34f)),
           skin=Mat(new Color(.72f,.52f,.38f)), dark=Mat(new Color(.08f,.09f,.10f)),
-          accent=Mat(kind==EnemyKind.Heavy?new Color(.9f,.5f,.1f):new Color(.8f,.2f,.2f));
+          accent=Mat(kind==EnemyKind.Heavy?new Color(1f,.65f,.15f):new Color(1f,.45f,.15f));
+      accent.EnableKeyword("_EMISSION"); accent.SetColor("_EmissionColor",accent.color*.8f);
       float bulk=kind==EnemyKind.Heavy?1.35f:1f;
       var torso=Part(root.transform,"Torso",PrimitiveType.Cube,new Vector3(0,1.12f,0),
         new Vector3(.52f*bulk,.72f,.30f*bulk),uni);

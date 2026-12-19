@@ -74,8 +74,9 @@ namespace Stormpier {
     IEnumerator Delayed(float t,System.Action a){ yield return new WaitForSeconds(t); a(); }
     public void OnPlayerDied(string attacker){
       Deaths++; HUD.KillFeed(attacker+" ▸ You"); SynthAudio.Hurt();
-      if(Mode==GameMode.Waves){ EndMatch(false); return; }
-      HUD.Banner("DOWN","Respawning…");
+      HUD.Banner("YOU DIED",attacker+" got you — score "+Score+" · "+Kills+" kills");
+      if(Mode==GameMode.Waves){ Playing=false;
+        StartCoroutine(Delayed(3f,()=>EndMatch(false))); return; }
       StartCoroutine(Delayed(2.5f,()=>RespawnPlayer(false)));
     }
     void RespawnPlayer(bool fresh){

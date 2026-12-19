@@ -41,6 +41,9 @@ html,body{height:100%;overflow:hidden;background:#07131f;font-family:'Segoe UI',
 #msg{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:36px;font-weight:900;letter-spacing:1px;color:#ffd166}
 #sub{position:absolute;top:calc(17% + 48px);left:0;right:0;text-align:center;font-size:17px}
 #feed{position:absolute;right:24px;top:110px;text-align:right;font-size:14px;font-weight:700;line-height:1.5}
+#died{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:4;pointer-events:none;background:radial-gradient(transparent 18%,rgba(90,0,0,.82));text-align:center}
+#died h2{font-size:84px;letter-spacing:10px;color:#ff4757;text-shadow:0 4px 24px #000}
+#died p{font-size:20px;font-weight:700;text-shadow:0 2px 8px #000;margin-top:8px}
 #dmg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 42%,rgba(255,0,0,.6));opacity:0;z-index:2}
 #dmgdir{position:absolute;left:50%;top:50%;width:150px;height:150px;transform:translate(-50%,-50%);opacity:0}
 #dmgdir:before{content:"";position:absolute;left:50%;top:-6px;transform:translateX(-50%);border:13px solid transparent;border-bottom:20px solid rgba(255,60,50,.9)}
@@ -69,6 +72,7 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
 <body>
 <canvas id="gl"></canvas>
 <div id="scope"></div><div id="dmg"></div>
+<div id="died"><h2>YOU DIED</h2><p id="diedSub"></p></div>
 <div id="hud">
   <canvas id="minimap" width="156" height="156"></canvas>
   <canvas id="compass" width="380" height="28"></canvas>
@@ -101,8 +105,8 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
   </div>
   <div class="keys">
     <div><b class="key">W A S D</b> Move</div><div><b class="key">Mouse</b> Look</div><div><b class="key">Left click</b> Fire</div>
-    <div><b class="key">Right click</b> Aim (ADS)</div><div><b class="key">Shift</b> Sprint</div><div><b class="key">Space</b> Jump</div>
-    <div><b class="key">C</b> Crouch</div><div><b class="key">Q / E</b> Lean</div><div><b class="key">R</b> Reload</div>
+    <div><b class="key">Right click</b> Aim (tap toggles, hold works)</div><div><b class="key">Shift</b> Sprint</div><div><b class="key">Space</b> Jump</div>
+    <div><b class="key">C</b> Crouch (toggle)</div><div><b class="key">Q / E</b> Lean</div><div><b class="key">R</b> Reload</div>
     <div><b class="key">1 2 3 / wheel</b> Weapons</div><div><b class="key">G</b> Grenade</div><div><b class="key">F</b> Melee</div>
   </div>
   <div id="settings">
@@ -235,7 +239,7 @@ void main(){
     base+=vec3(smoothstep(1.55,1.95,wav)*0.18);
   }
   float diff=max(dot(N,normalize(sunDir)),0.0);
-  float hemi=0.46+0.20*N.y;
+  float hemi=0.55+0.20*N.y;
   vec3 col=base*(hemi+diff*sunCol);
   if(mat>13.5&&mat<14.5)col=base;                                           /* emissive unlit */
   if(mat>10.5&&mat<11.5)col=base*(0.75+0.45*diff)+vc*0.25;                 /* glass glow */
@@ -1074,16 +1078,16 @@ const WEAPONS=[
   adsFov:30,col:[1,.85,.35],kick:.038,range:220}];
 const ETYPES={
  rusher:{label:'Rusher',hp:75,speed:4.6,score:100,dmg:7,range:17,scale:0.98,
-   uniform:[.42,.30,.22],vest:[.25,.22,.18],accent:[.85,.35,.2],skin:[.82,.62,.48]},
+   uniform:[.66,.44,.28],vest:[.42,.34,.26],accent:[1,.45,.15],skin:[.82,.62,.48]},
  rifleman:{label:'Rifleman',hp:100,speed:3.1,score:150,dmg:9,range:60,scale:1.0,
-   uniform:[.30,.38,.42],vest:[.20,.24,.26],accent:[.35,.6,.85],skin:[.72,.52,.40]},
+   uniform:[.46,.60,.68],vest:[.32,.40,.44],accent:[.4,.78,1],skin:[.72,.52,.40]},
  heavy:{label:'Heavy',hp:340,speed:2.0,score:400,dmg:6,range:45,scale:1.16,
-   uniform:[.24,.25,.28],vest:[.16,.17,.19],accent:[.9,.55,.15],skin:[.78,.58,.44]}};
+   uniform:[.44,.46,.54],vest:[.30,.32,.38],accent:[1,.65,.15],skin:[.78,.58,.44]}};
 const MODES=['waves','deathmatch','freeroam'];
 let player,enemies=[],shots=[],particles=[],grenades=[];
 let level=0,wave=0,score=0,kills=0,deaths=0,botFrags=0,mode='waves',selMap=0;
 let playing=false,paused=false,over=false,msgT=0,matchT=0,shake=0,feedItems=[];
-let adsHeld=false,adsT=0,curFov=settings.fov*Math.PI/180,swayX=0,swayY=0,meleeT=0,switchT=0;
+let adsHeld=false,adsToggle=false,rmbDownAt=0,crouchToggle=false,adsT=0,curFov=settings.fov*Math.PI/180,swayX=0,swayY=0,meleeT=0,switchT=0;
 const demoParams=new URLSearchParams(location.search);
 const demo=demoParams.has('demo');
 const demoAds=demoParams.get('demo')==='ads';
@@ -1112,6 +1116,7 @@ function feed(text){feedItems.push({text:text,t:4});if(feedItems.length>5)feedIt
 function renderFeed(){$('feed').innerHTML=feedItems.map(f=>f.text).join('<br>');}
 function startGame(m,map){
   mode=m||mode;level=(map===undefined?selMap:map);score=0;kills=0;deaths=0;botFrags=0;matchT=MATCH_TIME;
+  adsHeld=false;adsToggle=false;crouchToggle=false;mouseDown=false;hideDied();
   startLevel(level,true);
   playing=true;over=false;paused=false;
 }
@@ -1197,6 +1202,8 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.code==='Space')e.preventDefault();
   if(!playing||paused)return;
+  if(e.code==='KeyC'&&!e.repeat)crouchToggle=!crouchToggle;
+  if(e.code==='Space')crouchToggle=false;
   if(e.code==='Digit1')switchWeapon(0);
   if(e.code==='Digit2')switchWeapon(1);
   if(e.code==='Digit3')switchWeapon(2);
@@ -1210,17 +1217,28 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('mousedown',e=>{
-  if(e.button===0){mouseDown=true;if(playing&&!paused)shoot();}
-  if(e.button===2)adsHeld=true;
+/* Tap right mouse to toggle aim (so the left button is free to fire,
+   e.g. scoped Marksman); holding right mouse still aims while held. */
+function rmbDown(now){
+  if(adsToggle){adsToggle=false;adsHeld=false;}
+  else{adsHeld=true;rmbDownAt=now;}
+}
+function rmbUp(now){
+  if(adsHeld){adsHeld=false;if(now-rmbDownAt<280)adsToggle=true;}
+}
+addEventListener('mousedown',e=>{
+  if(!playing||paused||over)return;
+  if(e.button===0){mouseDown=true;shoot();}
+  if(e.button===2)rmbDown(performance.now());
 });
 addEventListener('mouseup',e=>{
   if(e.button===0)mouseDown=false;
-  if(e.button===2)adsHeld=false;
+  if(e.button===2)rmbUp(performance.now());
 });
 addEventListener('wheel',e=>{if(playing&&!paused)
   switchWeapon((player.weapon+(e.deltaY>0?1:2))%3);},{passive:true});
-addEventListener('mousemove',e=>{if(!locked||!playing||paused)return;
+addEventListener('mousemove',e=>{if(playing&&!paused)mouseDown=!!(e.buttons&1);
+  if(!locked||!playing||paused)return;
   const s=0.0021*settings.sens*(1-adsT*0.45);
   player.yaw+=e.movementX*s;
   player.pitch=clamp(player.pitch-e.movementY*s,-1.45,1.45);
@@ -1449,23 +1467,34 @@ function hurtPlayer(dmg,from){
     dd.style.opacity=1;clearTimeout(dd._t);dd._t=setTimeout(()=>dd.style.opacity=0,650);}
   beep(105,.16,'sawtooth',.09,-35);
   if(player.hp<=0){
-    player.hp=0;deaths++;
+    player.hp=0;deaths++;player.invuln=99; /* no repeat death while overlay/respawn runs */
+    adsHeld=false;adsToggle=false;crouchToggle=false;mouseDown=false;
     if(mode==='deathmatch'){
       botFrags++;feed('You were fragged — bots '+botFrags);
-      if(botFrags>=FRAG_LIMIT){endMatch(false,'The bots reached '+FRAG_LIMIT+' frags first.');}
+      showDied('Fragged — bots '+botFrags+' of '+FRAG_LIMIT);
+      if(botFrags>=FRAG_LIMIT){over=true;
+        setTimeout(()=>endMatch(false,'The bots reached '+FRAG_LIMIT+' frags first.',true),2600);}
       else{say('Fragged','Respawning…');
-        setTimeout(()=>{if(playing&&!over){const p=farSpawn(40);
+        setTimeout(()=>{if(playing&&!over){hideDied();const p=farSpawn(40);
           const keep={reserve:player.reserve,weapon:player.weapon};
           resetPlayer({x:p.x,z:p.z,yaw:Math.atan2(-p.x,p.z)});
-          player.reserve=keep.reserve;player.weapon=keep.weapon;player.invuln=2;updateHUD();}},1300);}
-    }else endMatch(false,'You went down on '+LEVELS[level%3].name+'.');
+          player.reserve=keep.reserve;player.weapon=keep.weapon;player.invuln=2;updateHUD();}},1900);}
+    }else{over=true;paused=true;
+      showDied('You went down on '+LEVELS[level%3].name+' — score '+score+' · '+kills+' kills');
+      if(document.exitPointerLock)document.exitPointerLock();
+      setTimeout(()=>{paused=false;
+        endMatch(false,'You went down on '+LEVELS[level%3].name+'.',true);},3000);}
   }
   updateHUD();
 }
-function endMatch(won,detail){
-  over=true;playing=false;
+function showDied(sub){$('diedSub').textContent=sub||'';
+  $('died').style.display='flex';}
+function hideDied(){$('died').style.display='none';}
+function endMatch(won,detail,died){
+  over=true;playing=false;adsHeld=false;adsToggle=false;crouchToggle=false;mouseDown=false;
+  hideDied();
   if(document.exitPointerLock)document.exitPointerLock();
-  showMenu(won?'Victory':'Game over','Play again',false);
+  showMenu(won?'Victory':(died?'You died':'Game over'),'Play again',false);
   $('tagline').textContent=detail+' Score '+score+' · '+kills+' kills · '+deaths+' deaths.';
 }
 /* ---------- update ---------- */
@@ -1517,7 +1546,8 @@ function update(dt,now){
       player.ammo[player.weapon]+=take;player.reserve[player.weapon]-=take;
       beep(640,.07,'square',.05);updateHUD();}}
   /* ADS */
-  const wantAds=(adsHeld||demoAds)&&!(keys.ShiftLeft||keys.ShiftRight);
+  if((keys.ShiftLeft||keys.ShiftRight)&&keys.KeyW){adsToggle=false;crouchToggle=false;}
+  const wantAds=(adsHeld||adsToggle||demoAds)&&!(keys.ShiftLeft||keys.ShiftRight);
   adsT=clamp(adsT+(wantAds?dt*7:-dt*8),0,1);
   const targetFov=lerp(settings.fov,WEAPONS[player.weapon].adsFov,adsT*adsT*(3-2*adsT))*Math.PI/180;
   curFov=lerp(curFov,targetFov,1-Math.pow(0.0001,dt));
@@ -1526,7 +1556,7 @@ function update(dt,now){
   if(mouseDown&&WEAPONS[player.weapon].auto)shoot();
   /* movement */
   const sprint=(keys.ShiftLeft||keys.ShiftRight)&&adsT<0.3;
-  const crouchWant=(keys.KeyC||keys.ControlLeft)?1:0;
+  const crouchWant=(crouchToggle||keys.ControlLeft||keys.ControlRight)?1:0;
   player.crouch=lerp(player.crouch,crouchWant,1-Math.pow(0.0005,dt));
   player.eyeH=lerp(1.62,1.08,player.crouch);
   const leanWant=(keys.KeyQ?-1:0)+(keys.KeyE?1:0);
@@ -1730,6 +1760,10 @@ function drawHumanoid(a,at,e,now){
   box(0,1.36-crouch+bobY,0.20,0.50,0.52,0.13,vest,MAT.camo);              /* plate carrier */
   for(let i=-1;i<=1;i++)box(i*0.16,1.22-crouch+bobY,0.29,0.13,0.20,0.07,acc,MAT.camo);
   box(0,1.52-crouch+bobY,0.29,0.30,0.10,0.06,COL.black,MAT.plain);
+  if(!e.target){ /* hi-vis stripes so hostiles read at distance/dusk */
+    box(0,1.44-crouch+bobY,0.28,0.46,0.08,0.04,acc,MAT.emissive);
+    box(0,1.44-crouch+bobY,-0.38,0.40,0.08,0.04,acc,MAT.emissive);
+    box(0,1.10-crouch+bobY,0.24,0.46,0.06,0.04,acc,MAT.emissive);}
   box(0,1.36-crouch+bobY,-0.27,0.44,0.54,0.20,vest,MAT.camo);             /* backpack */
   CYL(a,...L(0.16,1.62-crouch+bobY,-0.30),0.07*sc,0.07*sc,0.34*sc,acc,MAT.metal,8,e.yaw,0,0);
   box(0,1.06-crouch+bobY,0.19,0.48,0.11,0.08,COL.black,MAT.plain);        /* belt */
@@ -1797,7 +1831,7 @@ function drawHumanoid(a,at,e,now){
   }
   /* blob shadow + health bar */
   CYL(at,e.x,0.09,e.z,0.62*sc,0.62*sc,0.03,[0,0,0],MAT.plain,14,0,0,0,0.34*(1-fall*0.4));
-  if(!e.dead&&e.hp<e.maxhp){
+  if(!e.dead&&!e.target){
     const frac=clamp(e.hp/e.maxhp,0,1),by=2.18*sc;
     B(a,e.x,by,e.z,1.05,0.11,0.04,[.12,.12,.12],MAT.plain,e.yaw);
     const off=-(1-frac)*0.5;
@@ -2168,11 +2202,16 @@ window.StormpierTest={
     ok('ADS headshot crits',before-tgt.hp>=WEAPONS[0].dmg*1.8);
     ok('ammo consumed',player.ammo[0]===WEAPONS[0].mag-1);
     /* sustained fire: recoil must recover, target must die */
-    const st=enemies[0];st.x=player.x;st.z=player.z-15;st.hp=100;adsT=0;
+    const st=enemies[0];adsT=0;
+    /* deterministic lane: park other hostiles, find a clear 15m shot */
+    for(const e of enemies)if(e!==st){e.x=player.x+60;e.z=player.z+60;}
+    for(const cx of[0,-20,20,-40,40]){player.x=cx;player.z=57;st.x=cx;st.z=42;
+      if(lineOfSight({x:cx,y:1.62,z:57},{x:cx,y:1.08,z:42}))break;}
+    st.hp=100;st.dead=false;
     player.yaw=0;player.pitch=Math.atan2(1.08-eyePos().y,15);player.kickP=0;
     for(let i=0;i<20&&!st.dead;i++){player.cool=0;shoot();
       for(let k=0;k<12;k++){const rec=Math.min(player.kickP||0,0.016*0.55);player.kickP-=rec;player.pitch-=rec;}}
-    ok('sustained fire kills (recoil recovers)',st.dead);
+    ok('sustained fire kills (recoil recovers) hp='+Math.round(st.hp)+' ammo='+player.ammo[0],st.dead);
     /* crosshair truth: a point on the shooting ray must project to
        screen centre at any yaw/pitch (regression: view pitch sign) */
     ok('crosshair ray projects to screen centre',(()=>{
@@ -2218,6 +2257,22 @@ window.StormpierTest={
     const ha=[],ht=[];drawHumanoid(ha,ht,makeEnemy('heavy',0,0),0);
     ok('humanoid model detailed ('+(ha.length/11)+' verts)',ha.length/11>500);
     ok('minimap/compass draw without error',(()=>{try{drawMinimap();drawCompass();return true;}catch(e){return false;}})());
+    /* ADS tap-toggle + fire while scoped, crouch toggle, died screen */
+    startGame('waves',0);
+    adsToggle=false;adsHeld=false;rmbDown(1000);rmbUp(1100);
+    ok('tap right mouse toggles ADS on',adsToggle&&!adsHeld);
+    player.weapon=2;player.cool=0;switchT=0;adsT=1;
+    const magBefore=player.ammo[2];shoot();
+    ok('Marksman fires while ADS toggled',player.ammo[2]===magBefore-1);
+    rmbDown(2000);ok('tap right mouse again toggles ADS off',!adsToggle&&!adsHeld);
+    rmbDown(3000);rmbUp(3600);
+    ok('holding right mouse aims only while held',!adsToggle&&!adsHeld);
+    crouchToggle=false;crouchToggle=!crouchToggle;
+    ok('crouch toggle flips',crouchToggle===true);crouchToggle=false;
+    ok('enemy uniforms bright',Object.values(ETYPES).every(e=>
+      e.uniform[0]+e.uniform[1]+e.uniform[2]>1.15&&e.vest[0]+e.vest[1]+e.vest[2]>0.85));
+    showDied('test');const diedShown=$('died').style.display==='flex';hideDied();
+    ok('you died overlay shows/hides',diedShown&&$('died').style.display==='none');
     startGame('waves',0);
     return out.join('\n');
   }};

@@ -4,7 +4,7 @@ Free-roaming FPS — pier, harbour town and castle headland.
 
 ## Play now (WebGL)
 
-Open `playable/index.html` in a browser — single file, no install. Pointer lock: click to play, WASD move, mouse look, Shift sprint, Space jump, right-mouse ADS, Esc pause.
+Open `playable/index.html` in a browser — single file, no install. Pointer lock: click to play, WASD move, mouse look, Shift sprint, Space jump, right-mouse aim (tap toggles, hold works), C crouch (toggle), Esc pause.
 
 ## Unity project (PC / Steam)
 

@@ -7,6 +7,7 @@ namespace Stormpier {
     [Header("Look")] public float sensitivity=2.2f, fov=78f, adsFov=52f;
     public Transform cameraHolder; public Camera cam;
     CharacterController cc; Vector3 vel; float pitch, stamina, bobPhase, lean;
+    bool adsToggle, crouchToggle; float rmbDownAt;
     public bool Sprinting{get;private set;} public bool Crouched{get;private set;}
     public bool Ads{get;private set;} public Vector3 Velocity=>cc.velocity;
     public float Speed01 => new Vector3(cc.velocity.x,0,cc.velocity.z).magnitude/sprint;
@@ -16,8 +17,15 @@ namespace Stormpier {
       if(GameManager.Instance==null||!GameManager.Instance.Playing) return;
       float mx=Input.GetAxisRaw("Mouse X")*sensitivity, my=Input.GetAxisRaw("Mouse Y")*sensitivity;
       transform.Rotate(0,mx,0); pitch=Mathf.Clamp(pitch-my,-88f,88f);
-      Ads = Input.GetMouseButton(1);
-      Crouched = Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.C);
+      // Tap right mouse toggles aim (left button stays free to fire scoped);
+      // holding right mouse still aims while held. C toggles crouch.
+      if(Input.GetMouseButtonDown(1)){
+        if(adsToggle){ adsToggle=false; } else rmbDownAt=Time.time; }
+      if(Input.GetMouseButtonUp(1)&&!adsToggle&&Time.time-rmbDownAt<.28f) adsToggle=true;
+      Ads = adsToggle||Input.GetMouseButton(1);
+      if(Input.GetKeyDown(KeyCode.C)) crouchToggle=!crouchToggle;
+      if(Input.GetButtonDown("Jump")) crouchToggle=false;
+      Crouched = crouchToggle||Input.GetKey(KeyCode.LeftControl);
       float targetH = Crouched?1.15f:1.8f;
       cc.height=Mathf.Lerp(cc.height,targetH,Time.deltaTime*10f);
       cc.center=new Vector3(0,cc.height/2f,0);
