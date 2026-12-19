@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+namespace Stormpier {
+  // Code-built uGUI HUD: health/armour, ammo, compass, minimap blips,
+  // killfeed, hitmarker, damage direction, banners, crosshair spread.
+  public class HUD : MonoBehaviour {
+    static HUD I;
+    Text hpText, ammoText, weaponText, scoreText, bannerText, subText, compassText, feedText;
+    Image hpFill, hitmarker, vignette, dmgDir;
+    RectTransform minimap; readonly List<Image> blips=new List<Image>();
+    float bannerT, hitT, dmgT;
+    readonly Queue<string> feed=new Queue<string>();
+    public static void Refresh(){ if(I) I.RefreshNow(); }
+    public static void Banner(string m,string s=""){ if(I){ I.bannerText.text=m; I.subText.text=s; I.bannerT=2.6f; } }
+    public static void Hitmarker(bool kill){ if(I){ I.hitT=.16f;
+      I.hitmarker.color=kill?new Color(1f,.3f,.25f):Color.white; } }
+    public static void KillFeed(string s){ if(I){ I.feed.Enqueue(s);
+      while(I.feed.Count>5) I.feed.Dequeue();
+      I.feedText.text=string.Join("\n",I.feed); } }
+    public static void DamageFrom(Vector3 worldPos){ if(I){ I.dmgT=.8f;
+      var gm=GameManager.Instance; if(gm==null) return;
+      Vector3 to=worldPos-gm.player.transform.position;
+      float ang=Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg-gm.player.transform.eulerAngles.y;
+      I.dmgDir.rectTransform.localRotation=Quaternion.Euler(0,0,-ang); } }
+    void Awake(){ I=this; Build(); }
+    Text MakeText(Transform p,string s,int size,Vector2 anchor,Vector2 pos,TextAnchor align=TextAnchor.MiddleLeft){
+      var go=new GameObject("Text"); go.transform.SetParent(p,false);
+      var t=go.AddComponent<Text>(); t.text=s; t.fontSize=size; t.alignment=align;
+      t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+      t.color=Color.white; var sh=go.AddComponent<Shadow>();
+      sh.effectColor=new Color(0,0,0,.85f); sh.effectDistance=new Vector2(2,-2);
+      var rt=t.rectTransform; rt.anchorMin=rt.anchorMax=anchor; rt.anchoredPosition=pos;
+      rt.sizeDelta=new Vector2(560,64); return t; }
+    Image MakeImage(Transform p,Color c,Vector2 anchor,Vector2 pos,Vector2 size){
+      var go=new GameObject("Img"); go.transform.SetParent(p,false);
+      var im=go.AddComponent<Image>(); im.color=c;
+      var rt=im.rectTransform; rt.anchorMin=rt.anchorMax=anchor;
+      rt.anchoredPosition=pos; rt.sizeDelta=size; return im; }
+    void Build(){
+      var canvas=new GameObject("HUDCanvas").AddComponent<Canvas>();
+      canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+      canvas.gameObject.AddComponent<CanvasScaler>().uiScaleMode=
+        CanvasScaler.ScaleMode.ScaleWithScreenSize;
+      canvas.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1920,1080);
+      var root=canvas.transform;
+      // crosshair
+      MakeImage(root,new Color(1,1,1,.9f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(3,20));
+      MakeImage(root,new Color(1,1,1,.9f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(20,3));
+      hitmarker=MakeImage(root,Color.white,new Vector2(.5f,.5f),Vector2.zero,new Vector2(26,26));
+      hitmarker.rectTransform.localRotation=Quaternion.Euler(0,0,45);
+      hitmarker.color=new Color(1,1,1,0);
+      vignette=MakeImage(root,new Color(.7f,0,0,0),new Vector2(.5f,.5f),Vector2.zero,new Vector2(4000,2400));
+      dmgDir=MakeImage(root,new Color(1f,.25f,.2f,0),new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(120,26));
+      hpText=MakeText(root,"100",54,new Vector2(0,0),new Vector2(150,92));
+      MakeImage(root,new Color(0,0,0,.55f),new Vector2(0,0),new Vector2(170,42),new Vector2(280,16));
+      hpFill=MakeImage(root,new Color(.25f,.9f,.4f),new Vector2(0,0),new Vector2(170,42),new Vector2(280,16));
+      weaponText=MakeText(root,"Carbine",26,new Vector2(1,0),new Vector2(-190,118),TextAnchor.MiddleRight);
+      ammoText=MakeText(root,"32 / 180",52,new Vector2(1,0),new Vector2(-190,70),TextAnchor.MiddleRight);
+      scoreText=MakeText(root,"",26,new Vector2(.5f,1),new Vector2(0,-44),TextAnchor.MiddleCenter);
+      compassText=MakeText(root,"N",24,new Vector2(.5f,1),new Vector2(0,-86),TextAnchor.MiddleCenter);
+      bannerText=MakeText(root,"",58,new Vector2(.5f,.72f),Vector2.zero,TextAnchor.MiddleCenter);
+      bannerText.color=new Color(1f,.78f,.3f);
+      subText=MakeText(root,"",28,new Vector2(.5f,.72f),new Vector2(0,-58),TextAnchor.MiddleCenter);
+      feedText=MakeText(root,"",22,new Vector2(1,1),new Vector2(-320,-150),TextAnchor.UpperRight);
+      // minimap frame + blips
+      var frame=MakeImage(root,new Color(.04f,.10f,.14f,.78f),new Vector2(0,1),
+        new Vector2(118,-118),new Vector2(210,210));
+      minimap=frame.rectTransform;
+      for(int i=0;i<24;i++){
+        var b=MakeImage(root,Color.red,new Vector2(0,1),new Vector2(118,-118),new Vector2(9,9));
+        blips.Add(b); }
+      MakeImage(root,Color.white,new Vector2(0,1),new Vector2(118,-118),new Vector2(11,11));
+    }
+    void RefreshNow(){
+      var gm=GameManager.Instance; if(gm==null||gm.playerHealth==null) return;
+      hpText.text=Mathf.CeilToInt(gm.playerHealth.Current)+
+        (gm.playerHealth.armour>0?"  🛡"+Mathf.CeilToInt(gm.playerHealth.armour):"");
+      hpFill.rectTransform.sizeDelta=new Vector2(280*Mathf.Clamp01(gm.playerHealth.Current/100f),16);
+      hpFill.color=gm.playerHealth.Current<30?new Color(.95f,.25f,.25f):new Color(.25f,.9f,.4f);
+      weaponText.text=gm.weapons.CurrentName+(gm.weapons.Reloading?" — RELOADING":"");
+      ammoText.text=gm.weapons.Ammo+" / "+gm.weapons.Reserve;
+      scoreText.text=gm.Mode==GameMode.Waves?$"Wave {gm.Wave}   Score {gm.Score}   Hostiles {gm.Alive.Count}":
+        gm.Mode==GameMode.Deathmatch?$"Frags {gm.Kills}/25   Deaths {gm.Deaths}   {(int)gm.TimeLeft/60}:{(int)gm.TimeLeft%60:00}":
+        $"Free Roam   Score {gm.Score}";
+    }
+    void Update(){
+      var gm=GameManager.Instance; if(gm==null||gm.player==null) return;
+      bannerT-=Time.deltaTime; if(bannerT<0){ bannerText.text=""; subText.text=""; }
+      hitT-=Time.deltaTime; var hc=hitmarker.color; hc.a=Mathf.Max(0,hitT*6f); hitmarker.color=hc;
+      dmgT-=Time.deltaTime; var dc=dmgDir.color; dc.a=Mathf.Max(0,dmgT); dmgDir.color=dc;
+      float hp=gm.playerHealth.Current;
+      vignette.color=new Color(.7f,0,0,hp<45?(.45f-hp/100f):0f);
+      float yaw=gm.player.transform.eulerAngles.y;
+      string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
+      compassText.text=dirs[Mathf.RoundToInt(((yaw%360)+360)%360/45f)%8]+"  "+Mathf.RoundToInt(yaw)+"°";
+      // minimap: world 170m -> 210px, north up, player centred-ish (clamped)
+      Vector3 pp=gm.player.transform.position;
+      for(int i=0;i<blips.Count;i++){
+        if(i<gm.Alive.Count&&gm.Alive[i]!=null){
+          Vector3 e=gm.Alive[i].transform.position;
+          float dx=Mathf.Clamp((e.x-pp.x)*1.15f,-98,98), dz=Mathf.Clamp((e.z-pp.z)*1.15f,-98,98);
+          blips[i].enabled=true;
+          blips[i].rectTransform.anchoredPosition=new Vector2(118+dx,-118+dz);
+        } else blips[i].enabled=false;
+      }
+      if(Time.frameCount%20==0) RefreshNow();
+    }
+  }
+}
