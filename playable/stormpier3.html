@@ -110,7 +110,8 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
     <div><b class="key">Right click</b> Aim (tap toggles, hold works)</div><div><b class="key">Shift</b> Sprint</div><div><b class="key">Space</b> Jump</div>
     <div><b class="key">C</b> Crouch (toggle)</div><div><b class="key">Q / E</b> Lean</div><div><b class="key">R</b> Reload</div>
     <div><b class="key">1 2 3 / wheel</b> Weapons</div><div><b class="key">G</b> Grenade</div><div><b class="key">F</b> Melee</div>
-    <div><b class="key">V</b> Enter/exit vehicle or subway</div><div><b class="key">W A S D</b> Drive / fly</div><div><b class="key">1 2 3</b> Subway destination</div>
+    <div><b class="key">V</b> Enter/exit vehicle</div><div><b class="key">W A S D</b> Drive / fly</div><div><b class="key">Subway</b> Walk down stairs, press 1 2 3</div>
+    <div><b class="key">Buildings</b> Green ENTER sign — walk in, stairs to roof</div><div><b class="key">Heli</b> Land on flat roofs (yellow H)</div><div><b class="key">1 2 3</b> Weapons / subway destination</div>
   </div>
   <div id="settings">
     <label>Quality <select id="setQuality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label>
@@ -118,7 +119,7 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
     <label>FOV <input id="setFov" type="range" min="65" max="110" step="1"> <span id="fovVal"></span></label>
   </div>
   <button id="start">Deploy</button><button id="quit" class="ghost" style="display:none">Main menu</button>
-  <div class="small">Stormpier 3: efficiency pass (capped DPR, lazy shader noise, cheap hash) plus car, tank, helicopter and a 4-station subway on every map. One file, WebGL, no downloads.</div>
+  <div class="small">Stormpier 3: efficiency pass plus car, tank, helicopter (lands on roofs), walk-down-stairs 4-station subway, and enterable buildings with floors and roof access on every map. One file, WebGL, no downloads.</div>
 </div></div>
 <script>
 'use strict';
@@ -629,6 +630,7 @@ function viewMatrix(px,py,pz,yaw,pitch,roll){
 /* ---------- world / collision ---------- */
 const ARENA=70; /* 140m x 140m playable */
 let solids=[],staticGeo=null,staticTrans=null,pickups=[],barrels=[],clouds=[],turbines=[],boats=[],flags=[];
+let floors=[],ramps=[],roofs=[],enterables=[]; /* walkable surfaces: interior floors, stairs, roofs */
 let SA=[],ST=[]; /* static opaque / transparent builders during level build */
 function solid(x,z,sx,sz,h,y1){solids.push({x1:x-sx/2,x2:x+sx/2,z1:z-sz/2,z2:z+sz/2,y1:y1||0,y2:(y1||0)+h});}
 function collide(p,r){
@@ -647,6 +649,29 @@ function collide(p,r){
 function insideSolid(x,z,pad){pad=pad||0;
   for(const s of solids)if(x>s.x1-pad&&x<s.x2+pad&&z>s.z1-pad&&z<s.z2+pad&&s.y1<1.6)return true;
   return false;}
+function floorSurf(x1,z1,x2,z2,y,under){floors.push({x1:x1,z1:z1,x2:x2,z2:z2,y:y,under:!!under});}
+function rampSurf(x1,z1,x2,z2,y1,y2){ramps.push({x1:x1,z1:z1,x2:x2,z2:z2,y1:y1,y2:y2});}
+/* Highest walkable surface at (x,z) reachable from refY (step-up 0.6m).
+   Street level 0 is implicit; underground floors only count once you are
+   already below street, so walking over a subway platform stays on street. */
+function groundAt(x,z,refY){
+  let best=-1e9; /* street 0 is fallback only, so stair ramps below 0 win */
+  for(const f of floors){
+    if(f.under&&refY>=-0.4)continue;
+    if(x>=f.x1&&x<=f.x2&&z>=f.z1&&z<=f.z2&&f.y<=refY+0.6&&f.y>best)best=f.y;}
+  for(const r of ramps){
+    if(x<r.x1||x>r.x2||z<r.z1||z>r.z2)continue;
+    const t=r.z2>r.z1?(z-r.z1)/(r.z2-r.z1):0;
+    const y=r.y1+(r.y2-r.y1)*clamp(t,0,1);
+    if(y<=refY+0.6&&y>=refY-1.6&&y>best)best=y;}
+  for(const rf of roofs){
+    if(Math.abs(x-rf.x)>rf.w/2||Math.abs(z-rf.z)>rf.d/2)continue;
+    const y=rf.flat?rf.h+0.51:rf.h+rf.rh*Math.max(0,1-Math.abs(z-rf.z)/(rf.d/2+0.35));
+    if(y<=refY+0.6&&y>best)best=y;}
+  for(const sd of solids){
+    if(x>=sd.x1&&x<=sd.x2&&z>=sd.z1&&z<=sd.z2&&sd.y2<=refY+0.6&&sd.y2>best&&sd.y1>0.1)best=sd.y2;}
+  return best<-1e8?0:best;
+}
 function rayAABB(o,d,s){
   let tmin=0,tmax=1e9;
   const axes=[[o.x,d.x,s.x1,s.x2],[o.y,d.y,s.y1,s.y2],[o.z,d.z,s.z1,s.z2]];
@@ -707,7 +732,8 @@ function windows(x,z,w,d,h,floors,litChance,rng,yBase){
 }
 function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
   opts=opts||{};const rng=opts.rng||Math.random;
-  B(SA,x,h/2,z,w,h,d,wallCol,wallMat);
+  if(opts.enterable)enterableShell(x,z,w,d,h,wallCol,wallMat,opts);
+  else B(SA,x,h/2,z,w,h,d,wallCol,wallMat);
   B(SA,x,0.35,z,w+0.3,0.7,d+0.3,COL.stoneDark,MAT.stone);                 /* plinth */
   B(SA,x,h-0.18,z,w+0.35,0.36,d+0.35,COL.concrete,MAT.concrete);          /* cornice */
   if(opts.flatRoof){
@@ -733,9 +759,14 @@ function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
   windows(x,z,w,d,h,floors,opts.lit||0.12,rng);
   /* door on south face + step + canopy */
   const dz=z+d/2;
-  B(SA,x,1.15,dz+0.07,1.25,2.3,0.14,opts.doorCol||[.25,.35,.55],MAT.paint);
-  B(SA,x,1.75,dz+0.15,0.8,0.8,0.05,COL.glassDay,MAT.glass);
-  SPH(SA,x+0.45,1.1,dz+0.18,0.06,0.06,0.06,COL.yellow,MAT.metal);
+  if(opts.enterable){ /* door swung open inward — walk straight in */
+    B(SA,x-0.85,1.15,dz-0.55,0.12,2.3,1.25,opts.doorCol||[.25,.35,.55],MAT.paint);
+    B(SA,x,2.62,dz+0.10,2.2,0.42,0.10,COL.green,MAT.emissive); /* ENTER sign glow */
+  }else{
+    B(SA,x,1.15,dz+0.07,1.25,2.3,0.14,opts.doorCol||[.25,.35,.55],MAT.paint);
+    B(SA,x,1.75,dz+0.15,0.8,0.8,0.05,COL.glassDay,MAT.glass);
+    SPH(SA,x+0.45,1.1,dz+0.18,0.06,0.06,0.06,COL.yellow,MAT.metal);
+  }
   B(SA,x,0.09,dz+0.55,1.9,0.18,1.1,COL.concrete,MAT.concrete);
   B(SA,x,2.55,dz+0.5,2.0,0.1,1.05,roofCol,MAT.roof,0,0.28);
   if(opts.sign){B(SA,x,h-1.15,dz+0.16,Math.min(w-1,7),0.85,0.18,opts.sign,MAT.paint);
@@ -743,7 +774,69 @@ function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
   if(opts.awning){for(let i=0;i<Math.floor(w/2.2);i++)
     B(SA,x-w/2+1.2+i*2.2,2.7,dz+0.85,2.1,0.09,1.7,i%2?COL.white:COL.red,MAT.camo,0,0.42);}
   CYL(SA,x-w/2-0.14,h/2,z+d/2-0.3,0.07,0.07,h,COL.black,MAT.metal,6);     /* downpipe */
-  solid(x,z,w,d,h);
+  roofs.push({x:x,z:z,w:w+0.4,d:d+0.4,h:h,flat:!!opts.flatRoof,
+    rh:opts.flatRoof?0.51:(opts.roofH||Math.min(3.4,d*0.34))});
+  if(!opts.enterable)solid(x,z,w,d,h);
+}
+/* Enterable building: real walls with a door gap on the south face,
+   floor slabs, switchback stairs along the east wall up to the flat
+   roof (helicopter can land there). Walk in, go up/down floors. */
+function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
+  const t=0.35,storey=3.1,nF=Math.max(1,Math.round(h/storey));
+  enterables.push({x:x,z:z,w:w,d:d,h:h,floors:nF,doorZ:z+d/2});
+  /* walls: north, east, west full; south with 1.7m door gap + lintel */
+  B(SA,x,h/2,z-d/2+t/2,w,h,t,wallCol,wallMat);solid(x,z-d/2+t/2,w,t,h);
+  B(SA,x-w/2+t/2,h/2,z,t,h,d,wallCol,wallMat);solid(x-w/2+t/2,z,t,d,h);
+  B(SA,x+w/2-t/2,h/2,z,t,h,d,wallCol,wallMat);solid(x+w/2-t/2,z,t,d,h);
+  const segW=(w-1.7)/2;
+  B(SA,x-0.85-segW/2,h/2,z+d/2-t/2,segW,h,t,wallCol,wallMat);
+  solid(x-0.85-segW/2,z+d/2-t/2,segW,t,h);
+  B(SA,x+0.85+segW/2,h/2,z+d/2-t/2,segW,h,t,wallCol,wallMat);
+  solid(x+0.85+segW/2,z+d/2-t/2,segW,t,h);
+  B(SA,x,(h+2.5)/2,z+d/2-t/2,1.7,h-2.5,t,wallCol,wallMat);
+  solid(x,z+d/2-t/2,1.7,t,h-2.5,2.5);
+  /* interior paint lining so inside does not look like outside brick */
+  B(SA,x,h/2,z-d/2+t+0.03,w-0.7,h,0.05,[.86,.82,.74],MAT.concrete);
+  /* ground floor + slabs + stairs */
+  floorSurf(x-w/2,z-d/2,x+w/2,z+d/2,0);
+  B(SA,x,0.04,z,w-0.6,0.08,d-0.6,[.55,.48,.40],MAT.wood);
+  const sx1=x+w/2-2.05,sx2=x+w/2-t-0.05;         /* stair strip, east wall */
+  const zS=z+d/2-1.1,zN=z-d/2+1.1;               /* south / north ends */
+  for(let f=0;f<nF;f++){
+    const y0=f*storey,y1=(f===nF-1)?h+0.51:(f+1)*storey;
+    const upNorth=f%2===0;                        /* switchback flights */
+    const za=upNorth?zS:zN,zb=upNorth?zN:zS;
+    rampSurf(sx1,Math.min(za,zb),sx2,Math.max(za,zb),
+      upNorth?y1:y0,upNorth?y0:y1); /* y at min-z end, then max-z end */
+    const steps=14;
+    for(let i=0;i<steps;i++){
+      const tt=(i+0.5)/steps;
+      B(SA,(sx1+sx2)/2,y0+(y1-y0)*tt-0.09,za+(zb-za)*tt,
+        sx2-sx1,0.18,Math.abs(zb-za)/steps+0.06,COL.concrete,MAT.concrete);}
+    /* handrail */
+    SEG(SA,[sx1+0.05,y0+1.0,za],[sx1+0.05,y1+1.0,zb],0.06,COL.steel,MAT.metal);
+    if(f<nF-1){ /* slab above, hole over stair strip except landing end */
+      const sy=(f+1)*storey;
+      B(SA,(x-w/2+sx1)/2,sy-0.11,z,sx1-(x-w/2),0.22,d-0.6,[.72,.68,.60],MAT.concrete);
+      floorSurf(x-w/2,z-d/2,sx1,z+d/2,sy);
+      const lz=upNorth?z-d/2+1.0:z+d/2-1.0;      /* landing at arrival end */
+      B(SA,(sx1+sx2)/2,sy-0.11,lz,sx2-sx1,0.22,2.0,[.72,.68,.60],MAT.concrete);
+      floorSurf(sx1,lz-1.0,sx2,lz+1.0,sy);
+      /* ceiling light strip + a table/crates so floors read as rooms */
+      B(SA,x-w/6,sy-0.26,z,3.2,0.07,0.5,COL.lampGlow,MAT.emissive);
+    }
+    B(SA,x-w/4,y0+0.45,z-1,2.4,0.12,1.2,COL.wood,MAT.wood);
+    B(SA,x-w/4-1,y0+0.22,z-1,0.12,0.45,1.0,COL.woodDark,MAT.wood);
+    B(SA,x-w/4+1,y0+0.22,z-1,0.12,0.45,1.0,COL.woodDark,MAT.wood);
+    RBOX(SA,x-w/2+1.3,y0+0.55,z+d/2-1.6,1.1,1.1,1.1,0.08,COL.wood,MAT.wood,0.2);
+    solid(x-w/2+1.3,z+d/2-1.6,1.1,1.1,1.1,y0);
+  }
+  /* roof floor (flat roof visual sits at h+0.51) + heli pad marking */
+  floorSurf(x-w/2,z-d/2,x+w/2,z+d/2,h+0.51);
+  TORUS(SA,x-w/6,h+0.56,z,2.6,0.09,COL.yellow,MAT.paint,24,5,0,Math.PI/2);
+  B(SA,x-w/6,h+0.55,z,0.35,0.04,2.6,COL.yellow,MAT.paint);
+  B(SA,x-w/6-0.8,h+0.55,z,0.3,0.04,1.6,COL.yellow,MAT.paint);
+  B(SA,x-w/6+0.8,h+0.55,z,0.3,0.04,1.6,COL.yellow,MAT.paint);
 }
 function warehouse(x,z,w,d,h,col,rng){
   B(SA,x,h/2,z,w,h,d,col,MAT.brick);
@@ -764,6 +857,7 @@ function warehouse(x,z,w,d,h,col,rng){
   B(SA,x,h-0.7,dz+0.15,Math.min(w-2,10),0.9,0.18,[.16,.30,.48],MAT.paint);
   B(SA,x,h-0.7,dz+0.26,Math.min(w-4,7.5),0.42,0.05,COL.white,MAT.emissive);
   for(let i=0;i<3;i++)CYL(SA,x-w/3+i*w/3,h+1.4,z,0.5,0.65,1.1,COL.steel,MAT.metal,10);
+  roofs.push({x:x,z:z,w:w+0.4,d:d+0.4,h:h,flat:false,rh:2.2});
   solid(x,z,w,d,h);
 }
 function container(x,z,yaw,level,col){
@@ -1131,9 +1225,9 @@ function buildPier(rng,L){
   warehouse(-40,-20,34,17,10.5,COL.brickBrown,rng);
   warehouse(41,-19,30,16,9.5,COL.brickRed,rng);
   warehouse(-45,29,27,15,9,COL.brickRed,rng);
-  building(39,28,25,16,15,COL.plaster,MAT.concrete,COL.roofSlate,{rng:rng,flatRoof:true,lit:L.lit,sign:[.16,.34,.55]});
-  building(-52,52,17,13,8.5,COL.plasterBlue,MAT.concrete,COL.roofRed,{rng:rng,lit:L.lit});
-  building(53,52,17,13,8.5,COL.plasterPink,MAT.concrete,COL.roofSlate,{rng:rng,lit:L.lit,sign:[.55,.25,.2],awning:true});
+  building(39,28,25,16,15,COL.plaster,MAT.concrete,COL.roofSlate,{rng:rng,flatRoof:true,enterable:true,lit:L.lit,sign:[.16,.34,.55]});
+  building(-52,52,17,13,8.5,COL.plasterBlue,MAT.concrete,COL.roofRed,{rng:rng,flatRoof:true,enterable:true,lit:L.lit});
+  building(53,52,17,13,8.5,COL.plasterPink,MAT.concrete,COL.roofSlate,{rng:rng,flatRoof:true,enterable:true,lit:L.lit,sign:[.55,.25,.2],awning:true});
   building(-58,-8,15,20,11,COL.brickBrown,MAT.brick,COL.roofSlate,{rng:rng,lit:L.lit});
   building(59,-6,15,18,12,COL.plaster,MAT.concrete,COL.roofRed,{rng:rng,lit:L.lit,flatRoof:true});
   /* container yards */
@@ -1218,9 +1312,10 @@ function buildTown(rng,L){
   const blocks=[[-54,-54],[-18,-54],[18,-54],[-54,-18],[54,-18],[-54,18],[-18,18],[18,18],[54,18],[-18,54],[18,54]];
   blocks.forEach((p,i)=>{
     const w=13+rng()*3,d=11+rng()*2,h=6.8+rng()*3.4;
+    const ent=(i===0||i===5||i===9||i===10);
     building(p[0],p[1],w,d,h,wallCols[i%wallCols.length],
       i%3===0?MAT.brick:MAT.concrete,roofCols[i%3],
-      {rng:rng,lit:L.lit,sign:i===9?[.2,.45,.3]:(i===10?[.6,.3,.2]:null),awning:i>=9});
+      {rng:rng,lit:L.lit,enterable:ent,flatRoof:ent,sign:i===9?[.2,.45,.3]:(i===10?[.6,.3,.2]:null),awning:i>=9});
     hedge(p[0]-w/2+1,p[1]+d/2+2.2,w*0.42,0.7);hedge(p[0]+w/2-1,p[1]+d/2+2.2,w*0.42,0.7);
     if(i%2===0)tree(p[0]+w/2+2.6,p[1]+2,0.95+rng()*0.3,rng,false);
     if(i%3===0)car(p[0]+w/2+3.4,p[1]-d/2+1.5,Math.PI/2,stallCols[i%4],i===6);
@@ -1299,7 +1394,7 @@ function buildCastle(rng,L){
     RBOX(SA,tx,9.5,tz+(tz===-34?4.35:-4.35),0.72,1.22,0.16,0.06,COL.glassLit,MAT.emissive);
     flagPole(tx,tz,19.5,tx<0?[.75,.25,.2]:[.25,.45,.8]);
     solid(tx,tz,8.6,8.6,13);}
-  building(0,-53,26,15,16,COL.stone,MAT.stone,COL.roofSlate,{rng:rng,lit:0.8,roofH:4.2,floors:4,sign:[.55,.2,.18]});
+  building(0,-53,26,15,16,COL.stone,MAT.stone,COL.roofSlate,{rng:rng,lit:0.8,flatRoof:true,enterable:true,floors:4,sign:[.55,.2,.18]});
   flagPole(0,-53,25,[.95,.75,.2]);
   lamp(-6,-30,true);lamp(6,-30,true);lamp(-12,-44,true);lamp(12,-44,true);
   /* courtyard: tents, well, stores */
@@ -1317,8 +1412,9 @@ function buildCastle(rng,L){
   /* village south */
   const wallCols=[COL.plaster,COL.brickBrown,COL.plasterPink,COL.stone];
   [[-24,46],[24,46],[-50,48],[50,48],[-24,62],[24,62]].forEach((p,i)=>{
+    const ent=(i===0||i===3);
     building(p[0],p[1],13,11,7.2+(i%3),wallCols[i%4],i%3===0?MAT.stone:MAT.concrete,
-      i%2?COL.roofRed:COL.roofSlate,{rng:rng,lit:L.lit,sign:i===0?[.2,.45,.3]:null,awning:i===0});
+      i%2?COL.roofRed:COL.roofSlate,{rng:rng,lit:L.lit,enterable:ent,flatRoof:ent,sign:i===0?[.2,.45,.3]:null,awning:i===0});
     hedge(p[0],p[1]+7.6,11,0.7);tree(p[0]+8.6,p[1]+3,1.0,rng,i%2===0);});
   phoneBox(7,38);signPost(-7,20,0,[.55,.2,.18]);
   car(-14,24.6,0,[.4,.5,.6]);car(16,31.4,Math.PI,[.7,.3,.25],true);
@@ -1351,6 +1447,7 @@ function buildCastle(rng,L){
 function buildLevel(li){
   const L=LEVELS[li%LEVELS.length];
   solids=[];pickups=[];barrels=[];boats=[];flags=[];SA=[];ST=[];lighthouseLamp=null;
+  floors=[];ramps=[];roofs=[];enterables=[];
   playerSpawn={x:0,z:60,yaw:0};
   const rng=mulberry(1234+li*777);
   commonScenery(L,rng);
@@ -1500,7 +1597,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC'&&!e.repeat)crouchToggle=!crouchToggle;
   if(e.code==='Space')crouchToggle=false;
   if(e.code==='KeyV'&&!e.repeat){vehicleKey();return;}
-  if(subwayPick&&(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3')){
+  if(subwayPick&&/^(Digit|Numpad)[123]$/.test(e.code)){
     const others=STATIONS[level%3].filter(s=>s!==subwayPick);
     startSubwayRide(others[+e.code.slice(-1)-1]);return;}
   if(activeVehicle||subway)return;
@@ -1895,10 +1992,13 @@ function update(dt,now){
   const moving=(fx||sx)?1:0;
   if(moving){player.x+=vx/vl*speed*dt;player.z+=vz/vl*speed*dt;player.bob+=dt*speed*1.35;}
   if(!activeVehicle&&!subway){
-    if(keys.Space&&player.y<=0&&player.crouch<0.4)player.vy=6.6;
+    const g0=groundAt(player.x,player.z,player.y);
+    if(keys.Space&&player.y<=g0+0.05&&player.crouch<0.4)player.vy=6.6;
     player.vy-=17.5*dt;player.y+=player.vy*dt;
-    if(player.y<0){player.y=0;player.vy=0;}
+    const g=groundAt(player.x,player.z,Math.max(player.y,g0));
+    if(player.y<=g){player.y=g;player.vy=0;}
     collide(player,.55);
+    updateSubwayStairs();
   }
   /* health regen after 5s out of fire */
   if(player.hp>0&&player.hp<100&&now-player.lastHurt>5){
@@ -1995,7 +2095,7 @@ function update(dt,now){
   for(const pk of pickups){
     if(pk.respawn>0){pk.respawn-=dt;continue;}
     pk.t+=dt;
-    if(Math.hypot(pk.x-player.x,pk.z-player.z)<1.5){
+    if(Math.hypot(pk.x-player.x,pk.z-player.z)<1.5&&Math.abs((pk.y||0)-player.y)<2.2){
       let took=false;
       if(pk.kind==='health'&&player.hp<100){player.hp=Math.min(100,player.hp+45);say('+45 health','');took=true;}
       else if(pk.kind==='armour'&&player.armour<50){player.armour=50;say('Armour full','');took=true;}
@@ -2067,10 +2167,27 @@ function resetVehicles(li){
 function buildStations(li){
   for(const st of STATIONS[li%3]){
     paved(st.x,st.z,7,7,[.42,.46,.5],MAT.concrete);
-    /* stairwell mouth: dark descending box with yellow edge + rails */
-    B(SA,st.x,0.10,st.z,3.4,0.2,4.6,[.08,.09,.11],MAT.plain);
-    for(let i=0;i<4;i++)B(SA,st.x,0.16-i*0.03,st.z-1.7+i*0.85,3.0,0.10,0.8,
-      [.30-i*.05,.32-i*.05,.36-i*.05],MAT.concrete);
+    /* real stairs: walk down (south mouth -> north platform, -3.2m),
+       choose destination on the platform, ride, walk up at the far end */
+    rampSurf(st.x-1.5,st.z-2.6,st.x+1.5,st.z+2.6,-3.2,0);
+    floorSurf(st.x-3.2,st.z-7.2,st.x+3.2,st.z-2.6,-3.2,true);
+    for(let i=0;i<10;i++){const tt=(i+0.5)/10;
+      B(SA,st.x,-3.2*tt-0.08,st.z+2.6-5.2*tt,3.0,0.16,0.58,
+        [.34,.36,.40],MAT.concrete);}
+    /* stairwell + platform walls, platform floor, train side, lights */
+    for(const sx of[-1.65,1.65]){
+      B(SA,st.x+sx,-1.6,st.z,0.3,3.6,5.6,[.42,.46,.52],MAT.concrete);
+      solid(st.x+sx,st.z,0.3,5.6,3.6,-3.4);}
+    B(SA,st.x,-3.28,st.z-4.9,6.8,0.16,4.8,[.30,.32,.36],MAT.concrete);
+    B(SA,st.x,-1.55,st.z-7.35,6.8,3.5,0.3,[.16,.30,.48],MAT.paint);   /* tiled wall */
+    B(SA,st.x,-0.75,st.z-7.15,4.6,0.55,0.08,COL.white,MAT.emissive);  /* station sign */
+    B(SA,st.x-3.35,-1.55,st.z-4.9,0.3,3.5,4.8,[.42,.46,.52],MAT.concrete);
+    B(SA,st.x+3.35,-1.55,st.z-4.9,0.3,3.5,4.8,[.42,.46,.52],MAT.concrete);
+    solid(st.x-3.35,st.z-4.9,0.3,4.8,3.5,-3.3);solid(st.x+3.35,st.z-4.9,0.3,4.8,3.5,-3.3);
+    solid(st.x,st.z-7.35,6.8,0.3,3.5,-3.3);
+    B(SA,st.x,-2.95,st.z-6.55,6.4,0.5,0.9,COL.yellow,MAT.hazard);     /* platform edge */
+    for(const lx of[-2,0,2])B(SA,st.x+lx,-0.35,st.z-4.9,1.1,0.08,0.35,COL.lampGlow,MAT.emissive);
+    B(SA,st.x,-1.9,st.z-3.4,2.2,0.1,0.55,COL.wood,MAT.wood);          /* bench */
     B(SA,st.x,0.24,st.z+2.42,3.7,0.10,0.28,COL.yellow,MAT.hazard);
     for(const sx of[-1.95,1.95]){
       CYL(SA,st.x+sx,0.55,st.z-2.1,0.055,0.055,1.1,COL.steel,MAT.metal,8);
@@ -2112,18 +2229,38 @@ function enterVehicle(v){
 }
 function exitVehicle(){
   const v=activeVehicle;if(!v)return;
-  if(v.kind==='heli'&&v.y>1.4){say('Too high to exit','Land the helicopter first (C to descend)');return;}
+  if(v.kind==='heli'&&v.y>groundAt(v.x,v.z,v.y+2)+0.45){
+    say('Too high to exit','Land first — ground or a flat roof (C to descend)');return;}
   const rx=Math.cos(v.yaw),rz=Math.sin(v.yaw);
-  player.x=v.x+rx*2.6;player.z=v.z+rz*2.6;player.y=0;player.vy=0;
+  player.x=v.x+rx*2.6;player.z=v.z+rz*2.6;
+  player.y=groundAt(player.x,player.z,v.y+1.2);player.vy=0;
   collide(player,.55);activeVehicle=null;v.speed=0;
   say('On foot','');beep(320,.1,'square',.05);updateHUD();
 }
+function subwayPickPrompt(){
+  const others=STATIONS[level%3].filter(s=>s!==subwayPick);
+  return subwayPick.name+' subway — press 1 '+others[0].name+
+    ' · 2 '+others[1].name+' · 3 '+others[2].name+' · walk up stairs to cancel';
+}
 function startSubwayPick(st){
   subwayPick=st;
-  const others=STATIONS[level%3].filter(s=>s!==st);
-  say(st.name+' station','Subway to:  1 '+others[0].name+'   2 '+others[1].name+
-      '   3 '+others[2].name+'   (V cancel)');
+  say(st.name+' station','Press 1, 2 or 3 for your destination — prompt stays below');
+  setPrompt(subwayPickPrompt());
   beep(660,.12,'sine',.07,220);
+}
+/* Walking down the stairs opens the destination choice on the platform;
+   walking back up to street cancels it. No obscure key sequence needed. */
+function updateSubwayStairs(){
+  if(subway||activeVehicle)return;
+  if(subwayPick){
+    if(player.y>-0.4&&Math.hypot(player.x-subwayPick.x,player.z-subwayPick.z)>5){
+      subwayPick=null;say('Back on the street','');setPrompt('');}
+    return;
+  }
+  if(player.y<-2.2){
+    const st=nearestStation(8);
+    if(st)startSubwayPick(st);
+  }
 }
 function startSubwayRide(dest){
   const from=subwayPick;subwayPick=null;
@@ -2136,7 +2273,7 @@ function startSubwayRide(dest){
 }
 function vehicleKey(){
   if(subway)return;
-  if(subwayPick){subwayPick=null;say('Subway cancelled','');return;}
+  if(subwayPick){subwayPick=null;say('Subway cancelled','Walk up the stairs to the street');setPrompt('');return;}
   if(activeVehicle){exitVehicle();return;}
   const v=nearestVehicle(),st=nearestStation();
   const dv=v?Math.hypot(v.x-player.x,v.z-player.z):1e9;
@@ -2176,9 +2313,13 @@ function updateVehicle(dt){
     v.x+=tx*dt*(fwd||side?1:0);v.z+=tz*dt*(fwd||side?1:0);
     const up=(keys.Space?1:0)-((keys.KeyC||keys.ControlLeft)?1:0);
     v.vy=lerp(v.vy,up*7.5,1-Math.pow(0.01,dt));
-    v.y=clamp(v.y+v.vy*dt,0,42);
-    if(v.y===0&&v.vy<0)v.vy=0;
-    collide(v,1.6);
+    v.y=clamp(v.y+v.vy*dt,0,60);
+    /* land on roofs/containers/walls, not just street: groundAt from
+       above gives the surface below; if it is above us it is a wall */
+    let ly=groundAt(v.x,v.z,v.y+2);
+    if(ly>v.y+0.3){collide(v,1.6);ly=groundAt(v.x,v.z,v.y+2);}
+    if(v.y<=ly){v.y=ly;if(v.vy<0)v.vy=0;v.landed=true;}else v.landed=false;
+    if(v.y>ly+0.3)collide(v,1.6);
     player.x=v.x;player.z=v.z;player.y=v.y+0.55;
     if(Math.random()<dt*7)noiseBurst(.09,.10,900);
   }else{
@@ -2208,7 +2349,7 @@ function updateVehicle(dt){
   }
   player.bob=0;player.crouch=0;player.eyeH=1.62;player.lean=0;
   setPrompt(v.name+' · '+Math.abs(Math.round(v.speed*3.6))+' km/h'+
-    (v.kind==='heli'?' · alt '+Math.round(v.y)+' m':'')+' · V exit');
+    (v.kind==='heli'?(v.landed?' · landed':' · alt '+Math.round(v.y)+' m'):'')+' · V exit');
   return true;
 }
 function updateSubway(dt){
@@ -2223,20 +2364,25 @@ function updateSubway(dt){
   setPrompt('Subway to '+subway.to.name+' · '+Math.ceil(subway.dur-subway.t)+' s');
   if(k>=1){
     const dest=subway.to;subway=null;
-    player.x=dest.x;player.z=dest.z+4.6;player.y=0;
-    collide(player,.55);
-    say(dest.name,'You have arrived — mind the gap');
+    player.x=dest.x;player.z=dest.z-4.9;player.y=-3.2;player.yaw=Math.PI;
+    say(dest.name,'You have arrived — walk up the stairs to the street');
+    setPrompt(dest.name+' — walk up the stairs ↑');
     beep(880,.18,'sine',.08,240);updateHUD();
   }
   return true;
 }
 function updatePrompt(){
-  if(activeVehicle||subway||subwayPick)return;
+  if(activeVehicle||subway)return;
+  if(subwayPick){setPrompt(subwayPickPrompt());return;}
+  if(player.y<-0.4){setPrompt('Walk up the stairs ↑ to the street');return;}
   const v=nearestVehicle(),st=nearestStation();
   const dv=v?Math.hypot(v.x-player.x,v.z-player.z):1e9;
   const ds=st?Math.hypot(st.x-player.x,st.z-player.z):1e9;
-  if(v&&dv<=ds)setPrompt('V — enter '+v.name);
-  else if(st)setPrompt('V — '+st.name+' subway station');
+  const door=enterables.find(b=>Math.abs(player.x-b.x)<2.2&&
+    Math.abs(player.z-b.doorZ)<2.4&&player.y<1);
+  if(v&&dv<=ds&&dv<3.2)setPrompt('V — enter '+v.name);
+  else if(st&&ds<5.5)setPrompt('↓ Walk down the stairs — '+st.name+' subway station');
+  else if(door)setPrompt('Walk in — stairs inside go up/down floors to the roof');
   else setPrompt('');
 }
 /* vehicle drawing: local lx = forward, lz = right */
@@ -2873,7 +3019,8 @@ window.StormpierTest={
   get solids(){return solids;},get enemies(){return enemies;},
   get barrels(){return barrels;},get player(){return player;},
   get vehicles(){return vehicles;},get activeVehicle(){return activeVehicle;},
-  get subway(){return subway;},STATIONS:STATIONS,
+  get subway(){return subway;},get subwayPick(){return subwayPick;},STATIONS:STATIONS,
+  groundAt:groundAt,get enterables(){return enterables;},subwayPickPrompt:subwayPickPrompt,
   run:function(){
     const out=[];const ok=(name,cond)=>out.push((cond?'PASS ':'FAIL ')+name);
     ok('map is ~140m across',ARENA*2===140);
@@ -3025,16 +3172,45 @@ window.StormpierTest={
     for(let i=0;i<90&&heliV.y>0;i++)updateVehicle(1/30);
     keys.KeyC=false;vehicleKey();
     ok('land + V exits helicopter',activeVehicle===null&&heliV.y<1.4);
-    /* subway: Boardwalk -> Quay (destination 2 of the other three) */
+    /* subway: walk down stairs -> platform pick -> ride -> walk up.
+       Regression: destination text used to expire in 2.6s with an empty
+       prompt, so pressing V again said "Subway cancelled". */
     const st0=STATIONS[0][0];
-    player.x=st0.x;player.z=st0.z+2;player.y=0;vehicleKey();
-    ok('V at station opens destination pick',subwayPick===st0);
+    ok('station stairs descend to platform',
+      groundAt(st0.x,st0.z+2.6,0)>-0.2&&groundAt(st0.x,st0.z,-1.6)<-1.2&&
+      groundAt(st0.x,st0.z-4.9,-3.2)===-3.2);
+    ok('street above platform stays street',groundAt(st0.x,st0.z-4.9,0)===0);
+    player.x=st0.x;player.z=st0.z-4.9;player.y=-3.2;updateSubwayStairs();
+    ok('walking down stairs opens destination pick',subwayPick===st0);
+    ok('destination prompt is persistent + clear',
+      /press 1/.test(subwayPickPrompt())&&/walk up stairs/.test(subwayPickPrompt()));
     const others=STATIONS[0].filter(s=>s!==st0);
     startSubwayRide(others[1]);
     ok('subway ride starts to '+others[1].name,!!subway&&subway.to===others[1]);
     for(let i=0;i<400&&subway;i++)updateSubway(1/30);
-    ok('subway arrives at '+others[1].name,
-      !subway&&Math.hypot(player.x-others[1].x,player.z-(others[1].z+4.6))<2.5&&player.y===0);
+    ok('subway arrives on '+others[1].name+' platform, stairs up',
+      !subway&&Math.hypot(player.x-others[1].x,player.z-(others[1].z-4.9))<1&&player.y===-3.2);
+    player.x=others[1].x;player.z=others[1].z+4.6;player.y=0;subwayPick=null;
+    /* enterable buildings: door gap, floors, stairs, roof */
+    for(let li=0;li<3;li++){buildLevel(li);
+      ok('map '+(li+1)+' enterable buildings ('+enterables.length+')',enterables.length>=2);
+      const b=enterables[0];
+      ok('map '+(li+1)+' door gap walkable',!insideSolid(b.x,b.doorZ-0.6,0.3));
+      ok('map '+(li+1)+' upper floor + roof surfaces',
+        groundAt(b.x-2,b.z,3.4)>=3.0&&groundAt(b.x-2,b.z,b.h+2)>b.h);
+    }
+    /* helicopter lands on a flat roof and pilot exits onto it */
+    startGame('freeroam',0);
+    const rb=enterables[0],hv=vehicles[2];
+    player.x=hv.x+2;player.z=hv.z;player.y=0;vehicleKey();
+    hv.x=rb.x-3;hv.z=rb.z;hv.y=rb.h+9;player.x=hv.x;player.z=hv.z;
+    keys.KeyC=true;
+    for(let i=0;i<240&&!hv.landed;i++)updateVehicle(1/30);
+    keys.KeyC=false;
+    ok('helicopter lands on roof (y '+hv.y.toFixed(1)+' vs roof '+(rb.h+0.51).toFixed(1)+')',
+      hv.landed&&Math.abs(hv.y-(rb.h+0.51))<0.6);
+    vehicleKey();
+    ok('pilot exits onto roof',activeVehicle===null&&player.y>rb.h-0.5);
     startGame('waves',0);
     return out.join('\n');
   }};
