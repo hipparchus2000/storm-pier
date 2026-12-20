@@ -115,12 +115,13 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
     <div><b class="key">C</b> Crouch (toggle)</div><div><b class="key">Q / E</b> Lean</div><div><b class="key">R</b> Reload</div>
     <div><b class="key">1 2 3 / wheel</b> Weapons</div><div><b class="key">G</b> Grenade</div><div><b class="key">F</b> Melee</div>
     <div><b class="key">V</b> Enter/exit vehicle</div><div><b class="key">W A S D</b> Drive / fly</div><div><b class="key">Subway</b> Walk down stairs, press 1 2 3</div>
-    <div><b class="key">Buildings</b> Green ENTER sign — walk in, stairs to roof</div><div><b class="key">Heli</b> Land on flat roofs (yellow H)</div><div><b class="key">1 2 3</b> Weapons / subway destination</div>
+    <div><b class="key">Buildings</b> Green ENTER sign — walk in, stairs to roof</div><div><b class="key">Heli</b> Land on roofs (H) · hold click = minigun</div><div><b class="key">Tank</b> Click/hold = cannon</div><div><b class="key">M</b> Mute</div><div><b class="key">1 2 3</b> Weapons / subway destination</div>
   </div>
   <div id="settings">
     <label>Quality <select id="setQuality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label>
     <label>Sensitivity <input id="setSens" type="range" min="0.4" max="2.2" step="0.1"></label>
     <label>FOV <input id="setFov" type="range" min="65" max="110" step="1"> <span id="fovVal"></span></label>
+    <label>Sound <input id="setMute" type="checkbox"> Mute (M)</label>
   </div>
   <button id="start">Deploy</button><button id="quit" class="ghost" style="display:none">Main menu</button>
   <div class="small">Stormpier 3: efficiency pass plus car, tank, helicopter (lands on roofs), walk-down-stairs 4-station subway, and enterable buildings with floors and roof access on every map. One file, WebGL, no downloads.</div>
@@ -140,7 +141,7 @@ const rand=(a,b)=>a+Math.random()*(b-a);
 const TAU=Math.PI*2;
 function mulberry(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
 /* ---------- settings (persisted) ---------- */
-const settings={quality:'med',sens:1,fov:82};
+const settings={quality:'med',sens:1,fov:82,muted:false};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('stormpier-settings')||'{}'));}catch(e){}
 const QUALITY={low:{dpr:.85,particles:.4,detail:0,clouds:7},med:{dpr:1,particles:.8,detail:1,clouds:13},high:{dpr:1.3,particles:1.3,detail:1,clouds:20}}; /* win 1: DPR caps (was 1/1.3/1.8) */
 function saveSettings(){try{localStorage.setItem('stormpier-settings',JSON.stringify(settings));}catch(e){}}
@@ -634,7 +635,7 @@ function viewMatrix(px,py,pz,yaw,pitch,roll){
 /* ---------- world / collision ---------- */
 const ARENA=70; /* 140m x 140m playable */
 let solids=[],staticGeo=null,staticTrans=null,pickups=[],barrels=[],clouds=[],turbines=[],boats=[],flags=[];
-let floors=[],ramps=[],roofs=[],enterables=[]; /* walkable surfaces: interior floors, stairs, roofs */
+let floors=[],ramps=[],roofs=[],enterables=[],ceilings=[]; /* ceilings: underside boxes for headroom checks */ /* walkable surfaces: interior floors, stairs, roofs */
 let SA=[],ST=[]; /* static opaque / transparent builders during level build */
 function solid(x,z,sx,sz,h,y1){solids.push({x1:x-sx/2,x2:x+sx/2,z1:z-sz/2,z2:z+sz/2,y1:y1||0,y2:(y1||0)+h});}
 function collide(p,r){
@@ -655,6 +656,11 @@ function insideSolid(x,z,pad){pad=pad||0;
   return false;}
 function floorSurf(x1,z1,x2,z2,y,under){floors.push({x1:x1,z1:z1,x2:x2,z2:z2,y:y,under:!!under});}
 function rampSurf(x1,z1,x2,z2,y1,y2){ramps.push({x1:x1,z1:z1,x2:x2,z2:z2,y1:y1,y2:y2});}
+function ceilBox(x1,z1,x2,z2,yBot){ceilings.push({x1:x1,z1:z1,x2:x2,z2:z2,y:yBot});}
+/* Lowest ceiling underside above feetY at (x,z); Infinity = open sky. */
+function ceilingAt(x,z,feetY){let best=Infinity;
+  for(const c of ceilings)if(x>=c.x1&&x<=c.x2&&z>=c.z1&&z<=c.z2&&c.y>feetY+0.05&&c.y<best)best=c.y;
+  return best;}
 /* Highest walkable surface at (x,z) reachable from refY (step-up 0.6m).
    Street level 0 is implicit; underground floors only count once you are
    already below street, so walking over a subway platform stays on street. */
@@ -745,7 +751,12 @@ function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
     B(SA,x+1.0+segW2/2,0.35,z,segW2,0.7,d+0.3,COL.stoneDark,MAT.stone);
     B(SA,x,0.35,z-d/2+0.4,2.0,0.7,1.1,COL.stoneDark,MAT.stone); /* north infill */
   }else B(SA,x,0.35,z,w+0.3,0.7,d+0.3,COL.stoneDark,MAT.stone);            /* plinth */
-  B(SA,x,h-0.18,z,w+0.35,0.36,d+0.35,COL.concrete,MAT.concrete);          /* cornice */
+  if(opts.enterable){ /* cornice as perimeter strips: solid slab put a ceiling across the top flight (Jeff) */
+    B(SA,x,h-0.18,z-d/2,w+0.35,0.36,0.5,COL.concrete,MAT.concrete);
+    B(SA,x,h-0.18,z+d/2,w+0.35,0.36,0.5,COL.concrete,MAT.concrete);
+    B(SA,x-w/2,h-0.18,z,0.5,0.36,d+0.35,COL.concrete,MAT.concrete);
+    B(SA,x+w/2,h-0.18,z,0.5,0.36,d+0.35,COL.concrete,MAT.concrete);
+  }else B(SA,x,h-0.18,z,w+0.35,0.36,d+0.35,COL.concrete,MAT.concrete);    /* cornice */
   if(opts.flatRoof){
     if(opts.enterable){ /* roof slab with a real hole over the stair top + bulkhead */
       const hx1=x+w/2-3.65,hx2=x+w/2+0.11,hz1=z-d/2+0.25; /* hole over FULL stair strip: partial hole put bulkhead north wall + roof slab across final flight at head height (Jeff: can't get up stairs) */
@@ -754,6 +765,7 @@ function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
       /* bulkhead hut over stair arrival, door gap on its west side */
       const bx1=hx1-0.15,bx2=x+w/2-0.18,bz1=hz1,bz2=z+d/2-0.18,bh=2.45;
       B(SA,(bx1+bx2)/2,h+0.51+bh,(bz1+bz2)/2,bx2-bx1+0.5,0.18,(bz2-bz1)+0.6,COL.concreteDark,MAT.concrete);
+      ceilBox(bx1,bz1,bx2,bz2,h+0.51+bh-0.09);ceilBox(x-w/2,z-d/2,hx1,z+d/2,h-0.01);
       B(SA,bx2-0.09,h+0.51+bh/2,(bz1+bz2)/2,0.18,bh,bz2-bz1,wallCol,wallMat);
       solid(bx2-0.09,(bz1+bz2)/2,0.18,bz2-bz1,bh,h+0.51);
       B(SA,(bx1+bx2)/2,h+0.51+bh/2,bz2-0.09,bx2-bx1,bh,0.18,wallCol,wallMat);
@@ -857,11 +869,17 @@ function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
       const treadY=yA+(yB-yA)*tt;
       const cz=zA+(zB-zA)*(i+0.5)/steps;
       const dep=run/steps+0.10;                   /* overlap: no gaps */
-      B(SA,cx,(baseY+treadY)/2,cz,laneW,Math.max(0.12,treadY-baseY),dep,
-        COL.concrete,MAT.concrete);               /* solid mass to base */
+      const bot=Math.max(baseY-0.05,treadY-0.40); /* sloped soffit, NOT solid to base:
+        solid-to-base made the flight above a flat ceiling at floor level,
+        headroom 1.55m -> 0 on the east flight, eye 1.62m inside it (Jeff) */
+      B(SA,cx,(bot+treadY)/2,cz,laneW,Math.max(0.12,treadY-bot),dep,
+        COL.concrete,MAT.concrete);
+      ceilBox(cx-laneW/2,cz-dep/2,cx+laneW/2,cz+dep/2,bot);
       B(SA,cx,treadY+0.015,cz+(zB>zA?1:-1)*(dep/2-0.05),laneW,0.03,0.09,
         COL.yellow,MAT.paint);                    /* nosing stripe */
     }
+    for(const rx of[cx-laneW/2+0.05,cx+laneW/2-0.05]) /* stringer boards under soffit edges */
+      SEG(SA,[rx,yA-0.18,zA],[rx,yB-0.18,zB],0.09,[.48,.46,.42],MAT.concrete,1,0.62);
     /* sloped handrails both sides + posts */
     for(const rx of[cx-laneW/2+0.06,cx+laneW/2-0.06]){
       SEG(SA,[rx,yA+0.95,zA],[rx,yB+0.95,zB],0.07,COL.steel,MAT.metal);
@@ -875,8 +893,18 @@ function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
     flight(laneAx,y0,yM,zS,zN,y0);                /* west lane: south -> north */
     flight(laneBx,yM,y1,zN,zS,y0);                /* east lane: north -> south */
     /* north half-landing across both lanes */
-    B(SA,(sx1+sx2)/2,(y0+yM)/2,z-d/2+1.05,sx2-sx1,Math.max(0.12,yM-y0),1.5,
-      COL.concrete,MAT.concrete);
+    B(SA,(sx1+sx2)/2,yM-0.20,z-d/2+1.05,sx2-sx1,0.40,1.5,
+      COL.concrete,MAT.concrete); /* landing slab, soffit above head height */
+    ceilBox(sx1,z-d/2+0.3,sx2,z-d/2+1.8,yM-0.40);
+    B(SA,sx1-0.02,(y0+yM-0.40)/2,z-d/2+1.05,0.16,Math.max(0.1,yM-0.40-y0),1.5,
+      [.72,.68,.60],MAT.concrete); /* under-landing west wall (no low void to enter) */
+    solid(sx1-0.02,z-d/2+1.05,0.16,1.5,Math.max(0.1,yM-0.40-y0),y0);
+    /* under-east-flight south wall, GROUND floor only: closes the void
+       under the first east flight. On upper floors that void is the
+       flight below (headroom space) and a wall there blocks arrival. */
+    if(f===0){B(SA,laneBx,(y0+y1-0.22)/2,zS-0.15,laneW,Math.max(0.1,y1-0.22-y0),0.18,
+      [.72,.68,.60],MAT.concrete);
+    solid(laneBx,zS-0.15,laneW,0.18,Math.max(0.1,y1-0.22-y0),y0);}
     floorSurf(sx1,z-d/2+0.3,sx2,zN+0.1,yM);
     /* balustrade collision: divider between lanes + west edge of west
        lane (gap at south entry) + slab edge handled below */
@@ -885,8 +913,12 @@ function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
     if(f<nF-1){ /* slab above, hole over stair strip, south arrival landing */
       const sy=(f+1)*storey;
       B(SA,(x-w/2+sx1)/2,sy-0.11,z,sx1-(x-w/2),0.22,d-0.6,[.72,.68,.60],MAT.concrete);
+      ceilBox(x-w/2,z-d/2,sx1,z+d/2,sy-0.22);
       floorSurf(x-w/2,z-d/2,sx1,z+d/2,sy);
-      B(SA,(sx1+sx2)/2,sy-0.11,z+d/2-0.85,sx2-sx1,0.22,1.7,[.72,.68,.60],MAT.concrete);
+      /* arrival landing starts south of the last tread: slab over the
+         flight put its underside below arriving feet/head (Jeff) */
+      B(SA,(sx1+sx2)/2,sy-0.11,(zS+0.05+z+d/2)/2,sx2-sx1,0.22,(z+d/2)-(zS+0.05),[.72,.68,.60],MAT.concrete);
+      ceilBox(sx1,zS+0.05,sx2,z+d/2,sy-0.22);
       floorSurf(sx1,zS-0.1,sx2,z+d/2,sy);
       /* balustrade along slab edge over the stairwell, gap at south landing */
       const railZ2=zS-0.6,railLen=railZ2-(z-d/2+0.4);
@@ -1536,7 +1568,7 @@ function buildLevel(li){
   buildLi=li;
   const L=LEVELS[li%LEVELS.length];
   solids=[];pickups=[];barrels=[];boats=[];flags=[];SA=[];ST=[];lighthouseLamp=null;
-  floors=[];ramps=[];roofs=[];enterables=[];
+  floors=[];ramps=[];roofs=[];enterables=[];ceilings=[];
   playerSpawn={x:0,z:60,yaw:0};
   const rng=mulberry(1234+li*777);
   commonScenery(L,rng);
@@ -1599,7 +1631,7 @@ function startGame(m,map){
   mode=m||mode;level=(map===undefined?selMap:map);score=0;kills=0;deaths=0;botFrags=0;matchT=MATCH_TIME;
   adsHeld=false;adsToggle=false;crouchToggle=false;mouseDown=false;hideDied();
   startLevel(level,true);
-  playing=true;over=false;paused=false;
+  playing=true;over=false;paused=false;startSting();
 }
 function startLevel(li,fresh){
   level=li;wave=0;enemies=[];shots=[];particles=[];grenades=[];feedItems=[];renderFeed();
@@ -1660,7 +1692,8 @@ function dropPickup(x,z){const kinds=['health','ammo','armour','grenade'];
   pickups.push({x:x,z:z,kind:kinds[Math.floor(Math.random()*kinds.length)],t:0,respawn:0,fixed:false});}
 /* ---------- audio (synthesised, no assets) ---------- */
 let AC=null;
-function audio(){if(demo)return null;
+const audioStats={splash:0,start:0,enemyCry:0,playerCry:0,mutedBlocks:0};
+function audio(){if(demo||settings.muted)return null;
   try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
     if(AC.state==='suspended')AC.resume();return AC;}catch(e){return null;}}
 function beep(freq,dur,type,vol,slide){const ac=audio();if(!ac)return;
@@ -1669,6 +1702,72 @@ function beep(freq,dur,type,vol,slide){const ac=audio();if(!ac)return;
     g.gain.setValueAtTime(vol||.06,ac.currentTime);
     g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
     o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur);}catch(e){}}
+/* Military splash / start sting / death cries: all procedural WebAudio,
+   no files. Browsers block audio before a gesture, so splash is attempted
+   on load and replayed on the first pointer/key gesture if blocked. */
+function toneAt(ac,freq,t0,dur,type,vol,slide,cutoff){
+  try{const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();
+    o.type=type;o.frequency.setValueAtTime(freq,t0);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t0+dur);
+    f.type='lowpass';f.frequency.value=cutoff||2600;
+    g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t0);o.stop(t0+dur+0.05);}catch(e){}}
+function drumAt(ac,t0,vol,low){
+  try{const n=Math.floor(ac.sampleRate*0.16),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+    const src=ac.createBufferSource();src.buffer=buf;
+    const f=ac.createBiquadFilter();f.type=low?'lowpass':'bandpass';f.frequency.value=low?180:1900;
+    const g=ac.createGain();g.gain.setValueAtTime(vol,t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+0.16);
+    src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t0);}catch(e){}}
+let splashDone=false;
+function splashMusic(){ /* short brass-and-snare march fanfare */
+  if(splashDone)return false;
+  if(settings.muted){audioStats.mutedBlocks++;return false;}
+  const ac=audio();if(!ac)return false; /* blocked: retry on first gesture */
+  splashDone=true;audioStats.splash++;
+  const t=ac.currentTime+0.05,beat=0.42;
+  const mel=[[392,0],[523,1],[659,2],[784,3],[659,4],[784,5],[1047,6],[784,8],[659,9],[587,10],[523,11]];
+  for(const m of mel){toneAt(ac,m[0],t+m[1]*beat,beat*0.92,'sawtooth',0.055,0,2200);
+    toneAt(ac,m[0]/2,t+m[1]*beat,beat*0.92,'triangle',0.05,0,1200);}
+  [131,0,165,2,196,4,131,6,165,8,196,10].forEach((v,i,a)=>{if(i%2===0)toneAt(ac,v,t+a[i+1]*beat,beat*1.8,'triangle',0.07,0,900);});
+  for(let i=0;i<24;i++)drumAt(ac,t+i*beat/2,i%2?0.05:0.09,false);
+  for(let i=0;i<6;i++)drumAt(ac,t+i*beat*2,0.16,true);
+  toneAt(ac,523,t+12*beat,0.9,'sawtooth',0.06,0,2400);
+  toneAt(ac,659,t+12*beat,0.9,'sawtooth',0.05,0,2400);
+  toneAt(ac,784,t+12*beat,0.9,'sawtooth',0.05,0,2400);
+  drumAt(ac,t+12*beat,0.2,true);drumAt(ac,t+12*beat,0.12,false);
+  return true;}
+function startSting(){ /* expectational: drum roll rising into brass chord */
+  if(settings.muted){audioStats.mutedBlocks++;return false;}
+  splashDone=true;audioStats.start++;
+  const ac=audio();if(!ac)return true;
+  const t=ac.currentTime+0.03;
+  for(let i=0;i<14;i++)drumAt(ac,t+i*0.055,0.04+i*0.008,false);
+  toneAt(ac,196,t,0.8,'sawtooth',0.035,392,1800);
+  for(const f of[523,659,784,1047])toneAt(ac,f,t+0.8,0.85,'sawtooth',0.055,0,2600);
+  drumAt(ac,t+0.8,0.22,true);drumAt(ac,t+0.8,0.14,false);
+  return true;}
+function deathCry(isPlayer){ /* urgh / aiieee: falling formant-ish cry */
+  if(settings.muted){audioStats.mutedBlocks++;return false;}
+  if(isPlayer)audioStats.playerCry++;else audioStats.enemyCry++;
+  const ac=audio();if(!ac)return true;
+  const t=ac.currentTime+0.02,dur=isPlayer?0.95:0.55;
+  const f0=isPlayer?520:680+Math.random()*220;
+  toneAt(ac,f0,t,dur,'sawtooth',isPlayer?0.11:0.075,-(f0-150),1500);
+  toneAt(ac,f0*1.5,t,dur*0.8,'square',0.028,-(f0*1.5-320),2100);
+  toneAt(ac,f0*0.5,t+0.06,dur,'triangle',0.06,-(f0*0.5-80),800);
+  try{const n=Math.floor(ac.sampleRate*dur),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)*0.5;
+    const src=ac.createBufferSource();src.buffer=buf;
+    const f=ac.createBiquadFilter();f.type='bandpass';f.Q.value=6;
+    f.frequency.setValueAtTime(1100,t);
+    f.frequency.exponentialRampToValueAtTime(420,t+dur);
+    const g=ac.createGain();g.gain.setValueAtTime(isPlayer?0.07:0.045,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t);}catch(e){}
+  return true;}
 function noiseBurst(dur,vol,freq){const ac=audio();if(!ac)return;
   try{const n=Math.floor(ac.sampleRate*dur),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
     for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
@@ -1681,6 +1780,10 @@ function noiseBurst(dur,vol,freq){const ac=audio();if(!ac)return;
 const keys={};let mouseDown=false,locked=false;
 addEventListener('keydown',e=>{
   keys[e.code]=true;
+  if(e.code==='KeyM'&&!e.repeat){settings.muted=!settings.muted;saveSettings();
+    const sm=$('setMute');if(sm)sm.checked=settings.muted;
+    say(settings.muted?'Sound muted':'Sound on','');}
+  if(!splashDone&&!playing)splashMusic();
   if(e.code==='Space')e.preventDefault();
   if(!playing||paused)return;
   if(e.code==='KeyC'&&!e.repeat)crouchToggle=!crouchToggle;
@@ -1713,6 +1816,7 @@ function rmbUp(now){
   if(adsHeld){adsHeld=false;if(now-rmbDownAt<280)adsToggle=true;}
 }
 addEventListener('mousedown',e=>{
+  if(!splashDone&&!playing)splashMusic();
   if(!playing||paused||over)return;
   if(e.button===0){mouseDown=true;shoot();}
   if(e.button===2)rmbDown(performance.now());
@@ -1754,6 +1858,8 @@ $('fovVal').textContent=settings.fov+'°';
 $('setQuality').onchange=e=>{settings.quality=e.target.value;saveSettings();resize();
   if(playing)buildLevel(level);};
 $('setSens').oninput=e=>{settings.sens=+e.target.value;saveSettings();};
+$('setMute').checked=!!settings.muted;
+$('setMute').onchange=e=>{settings.muted=e.target.checked;saveSettings();};
 $('setFov').oninput=e=>{settings.fov=+e.target.value;$('fovVal').textContent=settings.fov+'°';saveSettings();};
 $('start').onclick=()=>{
   audio();
@@ -1770,7 +1876,7 @@ $('quit').onclick=()=>{
   $('pickers').style.display='block';$('quit').style.display='none';
   buildLevel(selMap);resetPlayer();enemies=[];updateHUD();syncPickers();
 };
-syncPickers();resize();
+syncPickers();resize();splashMusic(); /* splash on load; if autoplay-blocked, first gesture retries */
 /* ---------- combat ---------- */
 function switchWeapon(i){if(player.weapon!==i&&switchT<=0){
   player.weapon=i;player.reloadT=0;switchT=0.28;beep(480,.05,'square',.04);updateHUD();}}
@@ -1817,7 +1923,7 @@ function tracer(from,end,col,life){
     t:life||.07,col:col});
 }
 function shoot(){
-  if(activeVehicle){tankFire();return;}
+  if(activeVehicle){if(activeVehicle.kind==='tank')tankFire();else if(activeVehicle.kind==='heli')heliFire();return;}
   if(subway||subwayPick)return;
   const w=WEAPONS[player.weapon];
   if(player.cool>0||player.reloadT>0||switchT>0.12||over)return;
@@ -1921,7 +2027,7 @@ function damageEnemy(e,dmg,crit){
     else{
       kills++;score+=e.score+(crit?50:0);
       feed((crit?'Headshot — ':'')+e.label+' down +'+(e.score+(crit?50:0)));
-      beep(210,.28,'sawtooth',.09,-140);
+      deathCry(false);
       if(Math.random()<.4)dropPickup(e.x,e.z);
       if(mode==='deathmatch'){
         e.respawnT=3;
@@ -1955,7 +2061,7 @@ function hurtPlayer(dmg,from){
     dd.style.opacity=1;clearTimeout(dd._t);dd._t=setTimeout(()=>dd.style.opacity=0,650);}
   beep(105,.16,'sawtooth',.09,-35);
   if(player.hp<=0){
-    player.hp=0;deaths++;player.invuln=99; /* no repeat death while overlay/respawn runs */
+    player.hp=0;deaths++;player.invuln=99;deathCry(true); /* no repeat death while overlay/respawn runs */
     adsHeld=false;adsToggle=false;crouchToggle=false;mouseDown=false;
     if(mode==='deathmatch'){
       botFrags++;feed('You were fragged — bots '+botFrags);
@@ -2042,7 +2148,7 @@ function update(dt,now){
   $('cross').style.opacity=adsT>0.55?0:1;
   $('scope').style.opacity=(player.weapon===2)?clamp((adsT-0.55)*2.4,0,1):0;
   if(mouseDown&&WEAPONS[player.weapon].auto&&!activeVehicle&&!subway)shoot();
-  if(activeVehicle&&mouseDown&&activeVehicle.kind==='tank')tankFire();
+  if(activeVehicle&&mouseDown&&(activeVehicle.kind==='tank'||activeVehicle.kind==='heli'))shoot();
   /* movement */
   const sprint=(keys.ShiftLeft||keys.ShiftRight)&&adsT<0.3;
   const crouchWant=(crouchToggle||keys.ControlLeft||keys.ControlRight)?1:0;
@@ -2272,6 +2378,7 @@ function buildStations(li){
     /* solid stairs down: south mouth -> north platform (-3.2m) */
     rampSurf(st.x-1.5,st.z-2.6,st.x+1.5,st.z+2.6,-3.2,0);
     floorSurf(st.x-3.2,st.z-6.3,st.x+3.2,st.z-2.6,-3.2,true);
+    ceilBox(st.x-3.4,st.z-6.3,st.x+3.4,st.z-2.85,-0.52); /* ground slab over platform */
     for(let i=0;i<12;i++){const tt=(i+1)/12;
       const treadY=-3.2*tt,cz=st.z+2.6-5.2*(i+0.5)/12;
       B(SA,st.x,(-3.4+treadY)/2,cz,3.0,Math.max(0.14,treadY+3.4),0.55,
@@ -2437,6 +2544,29 @@ function tankFire(){
   explode(end.x,end.y,end.z,8.5,130,false,null);
   updateHUD();
 }
+function heliFire(){ /* chin/pod minigun: hold click, tracers to crosshair */
+  const v=activeVehicle;
+  if(!v||v.kind!=='heli'||v.cool>0||over)return;
+  v.cool=0.09;v.gunSide=-(v.gunSide||1);
+  const o=eyePos(),d=lookDir(0.006);
+  let bestT=220,bestE=null,bestBarrel=null;
+  for(const s of solids)bestT=Math.min(bestT,rayAABB(o,d,s));
+  for(const b of barrels){if(b.dead)continue;
+    const t=raySphere(o,d,{x:b.x,y:.55,z:b.z},.48);
+    if(t<bestT){bestT=t;bestBarrel=b;bestE=null;}}
+  for(const e of enemies){if(e.dead)continue;
+    const t=raySphere(o,d,{x:e.x,y:1.05*e.scale,z:e.z},0.72*e.scale);
+    if(t<bestT){bestT=t;bestE=e;bestBarrel=null;}}
+  const end={x:o.x+d.x*bestT,y:Math.max(.05,o.y+d.y*bestT),z:o.z+d.z*bestT};
+  const side=v.gunSide,right={x:Math.cos(player.yaw),z:Math.sin(player.yaw)};
+  tracer({x:v.x+Math.sin(player.yaw)*2.6+right.x*side*1.05,y:v.y+0.72,
+          z:v.z-Math.cos(player.yaw)*2.6+right.z*side*1.05},end,[1,.75,.35],.07);
+  if(bestE){damageEnemy(bestE,16,false);impactFX(end,'flesh');}
+  else if(bestBarrel){damageBarrel(bestBarrel,16);impactFX(end,'metal');}
+  else if(bestT<220)impactFX(end,'world');
+  noiseBurst(.07,.16,1900);beep(880,.04,'sawtooth',.025,-300);
+  shake=Math.min(1,shake+0.05);updateHUD();
+}
 function updateVehicle(dt){
   const v=activeVehicle;if(!v)return false;
   v.cool=Math.max(0,v.cool-dt);v.ramT=Math.max(0,v.ramT-dt);
@@ -2487,7 +2617,7 @@ function updateVehicle(dt){
         v.ramT=0.5;shake=Math.min(1,shake+0.3);break;}}
   }
   player.bob=0;player.crouch=0;player.eyeH=1.62;player.lean=0;
-  setPrompt(v.name+' · '+Math.abs(Math.round(v.speed*3.6))+' km/h'+
+  setPrompt(v.name+' · '+Math.abs(Math.round(v.speed*3.6))+' km/h'+(v.kind==='heli'?' · hold click minigun':v.kind==='tank'?' · click cannon':'')+
     (v.kind==='heli'?(v.landed?' · landed':' · alt '+Math.round(v.y)+' m'):'')+' · V exit');
   return true;
 }
@@ -2637,6 +2767,9 @@ function drawVehicle(a,at,v,now){
     for(let i=0;i<2;i++){
       const p1=vehL(v,-5.7,2.55,0.16),ang=tang+i*Math.PI;
       CAP(a,p1,[p1[0],p1[1]+Math.sin(ang)*0.85,p1[2]+Math.cos(ang)*0.85],0.05,0.03,dark,MAT.metal,6,1,1);}
+    for(const sz of[-1.05,1.05]){ /* minigun pods (hold click to fire) */
+      const gp=vehL(v,1.15,0.72,sz);RBOX(a,gp[0],gp[1],gp[2],1.7,0.42,0.42,0.14,dark,MAT.metal,ry);
+      CAP(a,vehL(v,1.9,0.72,sz),vehL(v,2.75,0.72,sz),0.09,0.07,dark,MAT.metal,8,1,1);}
     for(const sz of[-0.95,0.95]){
       CAP(a,vehL(v,1.7,0.18,sz),vehL(v,-1.7,0.18,sz),0.07,0.07,dark,MAT.metal,8,1,1);
       CAP(a,vehL(v,1.1,0.18,sz),vehL(v,0.9,0.85,sz*0.7),0.055,0.055,dark,MAT.metal,7,1,1);
@@ -3468,7 +3601,7 @@ window.StormpierTest={
        big movement step wedging at low FPS. Waypoint-follow at
        20fps with the same sub-stepped move/ground/collide as play. */
     {const simWalk=(pts,startY)=>{
-       const pp={x:pts[0][0],y:startY,z:pts[0][1],vy:0};let wi=1,stuck=0;
+       const pp={x:pts[0][0],y:startY,z:pts[0][1],vy:0};let wi=1,stuck=0,minHead=99;
        for(let fr=0;fr<7200&&wi<pts.length;fr++){
          const dx=pts[wi][0]-pp.x,dz=pts[wi][1]-pp.z,dist=Math.hypot(dx,dz);
          if(dist<0.25){wi++;continue;}
@@ -3480,9 +3613,11 @@ window.StormpierTest={
            const g=groundAt(pp.x,pp.z,Math.max(pp.y,g0));
            if(pp.y<=g){pp.y=g;if(pp.vy<0)pp.vy=0;}
            collide(pp,.55);}
+         const ceil=ceilingAt(pp.x,pp.z,pp.y);
+         if(ceil<Infinity)minHead=Math.min(minHead,ceil-pp.y);
          if(Math.hypot(pp.x-ox,pp.z-oz)<step*0.15){if(++stuck>90)break;}else stuck=0;}
-       return {done:wi>=pts.length,y:pp.y};};
-     let allB=true,allS=true;const sFail=[];
+       return {done:wi>=pts.length,y:pp.y,minHead:minHead};};
+     let allB=true,allS=true,minHeadB=99,minHeadS=99;const sFail=[];
      for(let li=0;li<3;li++){buildLevel(li);
        for(const b of enterables){const st=b.stair;
          const pts=[[b.x,b.doorZ+2],[b.x,b.doorZ-1.5],[st.laneAx,b.doorZ-1.5],[st.laneAx,st.zS+0.3]];
@@ -3491,13 +3626,46 @@ window.StormpierTest={
            if(f<b.floors-1)pts.push([st.laneAx,st.zS+0.3]);}
          pts.push([st.laneAx-1.4,b.doorZ-1.1],[b.x-2,b.z]);
          const r=simWalk(pts,0);
-         if(!r.done||r.y<b.h)allB=false;}
+         minHeadB=Math.min(minHeadB,r.minHead);
+         if(!r.done||r.y<b.h||r.minHead<1.85)allB=false;}
        for(const st of STATIONS[li]){
          const up=simWalk([[st.x,st.z-4.9],[st.x,st.z-2.4],[st.x,st.z+2.8],[st.x,st.z+5]],-3.2);
          const dn=simWalk([[st.x,st.z+5],[st.x,st.z+2.8],[st.x,st.z-2.4],[st.x,st.z-4.9]],0);
-         if(!up.done||up.y<-0.1||!dn.done||dn.y>-3){allS=false;sFail.push(st.name+' up'+up.done+'/'+up.y.toFixed(2)+' dn'+dn.done+'/'+dn.y.toFixed(2));}}}
-     ok('simulated walk: every building flight door->roof at 20fps',allB);
-     ok('simulated walk: every subway stair up+down at 20fps '+sFail.join(','),allS);}
+         minHeadS=Math.min(minHeadS,up.minHead,dn.minHead);
+         if(!up.done||up.y<-0.1||!dn.done||dn.y>-3||up.minHead<1.85||dn.minHead<1.85){allS=false;sFail.push(st.name+' up'+up.done+'/'+up.y.toFixed(2)+' dn'+dn.done+'/'+dn.y.toFixed(2));}}}
+     ok('simulated walk: every building flight door->roof at 20fps, headroom>1.85m (min '
+       +(minHeadB===99?'inf':minHeadB.toFixed(2))+'m, eye 1.62m)',allB);
+     ok('simulated walk: every subway stair up+down at 20fps, headroom>1.85m (min '
+       +(minHeadS===99?'inf':minHeadS.toFixed(2))+'m) '+sFail.join(','),allS);}
+    /* --- v0.2.4: vehicle weapons + audio (Jeff) --- */
+    startGame('freeroam',0);
+    {const hv2=vehicles[2];player.x=hv2.x+2;player.z=hv2.z;player.y=0;vehicleKey();
+     const e2=enemies[0];e2.dead=false;e2.hp=500;e2.x=hv2.x;e2.z=hv2.z-20;
+     hv2.y=8;player.x=hv2.x;player.z=hv2.z;player.y=8.55;player.yaw=0;
+     player.pitch=Math.atan2(1.05-(player.y+1.62),20);
+     const hpB=e2.hp;for(let i=0;i<30&&!e2.dead;i++){hv2.cool=0;shoot();}
+     ok('helicopter minigun fires and damages (hp '+hpB+'->'+Math.max(0,Math.round(e2.hp))+')',
+       activeVehicle===hv2&&e2.hp<hpB-100);
+     hv2.y=0;hv2.landed=true;player.y=0.55;vehicleKey();}
+    {const tv2=vehicles[1];player.x=tv2.x+2;player.z=tv2.z;player.y=0;vehicleKey();
+     const e3=enemies[1]||enemies[0];e3.dead=false;e3.hp=500;e3.x=tv2.x;e3.z=tv2.z-18;
+     player.yaw=0;player.pitch=-0.12;tv2.cool=0;const hpB=e3.hp;shoot();
+     ok('tank cannon fires via click/shoot and damages (hp '+hpB+'->'+Math.max(0,Math.round(e3.hp))+')',
+       activeVehicle===tv2&&e3.hp<hpB);
+     vehicleKey();}
+    {const a0={...audioStats};
+     settings.muted=true;
+     const blocked=!deathCry(false)&&!startSting()&&audioStats.mutedBlocks>a0.mutedBlocks
+       &&audioStats.enemyCry===a0.enemyCry;
+     settings.muted=false;
+     const e4=enemies[0];e4.dead=false;e4.target=false;e4.hp=10;damageEnemy(e4,999,false);
+     const cried=audioStats.enemyCry===a0.enemyCry+1;
+     startGame('deathmatch',0);
+     player.hp=5;player.armour=0;player.invuln=0;hurtPlayer(50,null);
+     const pCried=audioStats.playerCry===a0.playerCry+1;
+     ok('audio: mute blocks cries/sting, enemy+player death cries, start sting (splash '
+       +audioStats.splash+', start '+audioStats.start+')',
+       blocked&&cried&&pCried&&audioStats.start>a0.start);}
     startGame('waves',0);
     return out.join('\n');
   }};
