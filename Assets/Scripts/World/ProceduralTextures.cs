@@ -13,20 +13,20 @@ namespace Stormpier {
       int h=(x*374761393+y*668265263+s*1442695041); h=(h^(h>>13))*1274126177;
       return ((h^(h>>16))&0xffff)/65535f; }
     static Color Shade(Color c,float f)=>new Color(c.r*f,c.g*f,c.b*f);
-    public static Material Brick(Color baseCol)=>Mat(Make(256,(x,y)=>{
-      int row=y/32, off=(row%2)*32; bool mortar=(y%32<3)||((x+off)%64<3);
+    public static Material Brick(Color baseCol)=>Mat(Make(512,(x,y)=>{
+      int row=y/64, off=(row%2)*64; bool mortar=(y%64<5)||((x+off)%128<5);
       float n=.82f+Noise(x/8,y/8,row)*.36f;
       return mortar?Shade(new Color(.72f,.68f,.62f),n):Shade(baseCol,n);}),.05f,.25f);
-    public static Material Concrete(Color c)=>Mat(Make(256,(x,y)=>{
+    public static Material Concrete(Color c)=>Mat(Make(512,(x,y)=>{
       float n=.86f+Noise(x,y)*.22f+Noise(x/16,y/16,7)*.12f;
       bool crack=Noise(x/3,y/3,9)>.985f;
       return crack?Shade(c,.55f):Shade(c,n);}),0f,.3f);
     public static Material Asphalt()=>Mat(Make(256,(x,y)=>{
       float n=.75f+Noise(x,y,3)*.5f; return Shade(new Color(.16f,.16f,.17f),n);}),0f,.2f);
-    public static Material Wood(Color c)=>Mat(Make(256,(x,y)=>{
+    public static Material Wood(Color c)=>Mat(Make(512,(x,y)=>{
       float grain=.78f+Mathf.Sin((x+Noise(x/4,y/32,5)*22f)*.55f)*.14f+Noise(x,y)*.12f;
-      bool plank=y%64<3; return plank?Shade(c,.5f):Shade(c,grain);}),0f,.35f);
-    public static Material Metal(Color c)=>Mat(Make(256,(x,y)=>{
+      bool plank=y%128<5; return plank?Shade(c,.5f):Shade(c,grain);}),0f,.35f);
+    public static Material Metal(Color c)=>Mat(Make(512,(x,y)=>{
       float rib=.72f+Mathf.Abs(Mathf.Sin(x*Mathf.PI/16f))*.42f;
       float rust=Noise(x/10,y/10,11)>.86f?.55f:1f;
       return Shade(c,rib*rust);}),.75f,.5f);

@@ -93,7 +93,7 @@ namespace Stormpier {
         new Vector3(62,1,18),new Vector3(0,1,44),new Vector3(-20,1,44),
         new Vector3(20,1,44),new Vector3(28,1,-46),new Vector3(-48,1,-44),
         new Vector3(58,1,8)});
-      SpawnPlaza(); DistrictPylons();
+      SpawnPlaza(); DistrictPylons(); StreetFurniture();
       PickupSpots.AddRange(new[]{new Vector3(0,1,18),new Vector3(-42,7,-34),
         new Vector3(30,1,-34),new Vector3(28,1,-78),new Vector3(-62,1,-62),
         new Vector3(0,5.2f,-14),new Vector3(58,1,26),new Vector3(-20,1,40)});
@@ -123,6 +123,20 @@ namespace Stormpier {
         orb.transform.localScale=Vector3.one*1.6f;
         orb.GetComponent<Renderer>().sharedMaterial=m;
         Object.Destroy(orb.GetComponent<Collider>()); }
+    }
+    static void StreetFurniture(){
+      for(int i=-6;i<=6;i++){
+        if(i==0) continue;
+        Lamp(i*11f,12.8f); Lamp(i*11f+5f,23.2f);
+        Box("Bench",new Vector3(i*11f,.45f,24.5f),new Vector3(2.2f,.18f,.6f),wood);
+        Cyl("Bollard",new Vector3(i*11f+3f,.45f,13.2f),.14f,.9f,metalRust);
+        Box("Planter",new Vector3(i*11f-3f,.4f,24.5f),new Vector3(1.6f,.8f,.8f),brickRed);
+        var shrub=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        shrub.name="Shrub"; shrub.transform.SetParent(root,false);
+        shrub.transform.position=new Vector3(i*11f-3f,1.15f,24.5f);
+        shrub.transform.localScale=new Vector3(1.5f,.9f,.9f);
+        shrub.GetComponent<Renderer>().sharedMaterial=leaf;
+        Object.Destroy(shrub.GetComponent<Collider>()); }
     }
     // Town slab x[-75,75] z[-50,70] with rectangular holes at the subway
     // stations (ParityWorld.Holes); built as z-strips, hole bands split in x.

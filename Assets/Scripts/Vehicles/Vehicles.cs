@@ -12,24 +12,39 @@ namespace Stormpier {
   public enum VehicleKind { Car, Tank, Helicopter }
   public class Vehicle : MonoBehaviour {
     public VehicleKind kind; public string displayName;
-    public Transform turret, barrelTip, rotor, glass, podL, podR;
+    public Transform turret, barrelTip, rotor, glass, podL, podR, tailRotor;
     public Vector3 seatLocal; public float speed, yaw, pitch, cannonCool, gunCool;
-    public bool grounded=true; public bool podFlip;
+    public bool grounded=true; public bool podFlip; public float health=300f;
+    public Vector3 velocity;
     public Vector3 SeatWorld => transform.TransformPoint(seatLocal);
   }
   public class VehicleManager : MonoBehaviour {
     public static VehicleManager Instance;
     public static bool Occupied => Instance!=null&&Instance.current!=null;
-    public static bool TouchUseQueued; // Android USE button (secondary)
+    public static bool TouchUseQueued;
+    public static bool InHelicopter=>Instance!=null&&Instance.current!=null&&
+      Instance.current.kind==VehicleKind.Helicopter;
+    public static System.Collections.Generic.List<Vector3> Positions{
+      get{ var l=new System.Collections.Generic.List<Vector3>();
+        if(Instance) foreach(var v in Instance.vehicles) l.Add(v.transform.position);
+        return l; } }
+    public static void DamageCurrent(float dmg,string attacker){
+      var i=Instance; if(i==null||i.current==null) return;
+      i.current.health-=dmg; HUD.DamageFrom(i.current.transform.position+Vector3.back*8f);
+      if(i.current.health<=0){ HUD.Banner("VEHICLE DESTROYED","Forced landing");
+        i.current.health=80f; i.current.grounded=true;
+        var p=i.current.transform.position; p.y=GroundHeight(p,i.current.transform)+1.15f;
+        i.current.transform.position=p; } } // Android USE button (secondary)
     readonly List<Vehicle> vehicles=new List<Vehicle>();
     Vehicle current;
     void Awake(){ Instance=this; }
     void Start(){ SpawnAll(); } // after MapBuilder, so NavMesh ignores vehicles
     public static void ForceExit(){ if(Instance&&Instance.current) Instance.Exit(true); }
     void SpawnAll(){
-      vehicles.Add(BuildCar(new Vector3(10,0,18),90f));
-      vehicles.Add(BuildTank(new Vector3(-6,0,-2),180f));
-      vehicles.Add(BuildHeli(new Vector3(62,0,6),-90f));
+      // Clear, findable spots on/near main road from player spawn (0,18)
+      vehicles.Add(BuildCar(new Vector3(12,0,14),90f));
+      vehicles.Add(BuildTank(new Vector3(-16,0,22),-90f));
+      vehicles.Add(BuildHeli(new Vector3(52,0,18),-90f));
     }
     // ---------- enter / exit ----------
     void Update(){
@@ -106,11 +121,24 @@ namespace Stormpier {
       } else { // helicopter
         v.yaw+=mx; v.pitch=Mathf.Clamp(v.pitch-my,-55f,55f);
         Quaternion face=Quaternion.Euler(0,v.yaw,0);
-        float boost=Input.GetKey(KeyCode.LeftShift)?1.7f:1f;
-        Vector3 move=(face*Vector3.forward*f+face*Vector3.right*s)*15f*boost;
-        float vy=(Input.GetKey(KeyCode.Space)?7f:0f)-
-                 (Input.GetKey(KeyCode.C)||Input.GetKey(KeyCode.LeftControl)?7f:0f);
-        Vector3 next=v.transform.position+(move+Vector3.up*vy)*dt;
+        float boost=Input.GetKey(KeyCode.LeftShift)?1.8f:1f;
+        // W flies toward camera pitch as well as forward; velocity smoothed
+        Vector3 wish=(Quaternion.Euler(v.pitch,v.yaw,0)*Vector3.forward*f+
+          face*Vector3.right*s)*17f*boost;
+        float vy=(Input.GetKey(KeyCode.Space)?8f:0f)-
+                 (Input.GetKey(KeyCode.C)||Input.GetKey(KeyCode.LeftControl)?8f:0f);
+        wish.y+=vy;
+        v.velocity=Vector3.Lerp(v.velocity,wish,1f-Mathf.Exp(-dt*2.2f));
+        Vector3 move=v.velocity;
+        Vector3 next=v.transform.position+move*dt;
+        // sphere collision vs buildings/props, ignoring own airframe
+        Vector3 step=next-v.transform.position;
+        if(step.sqrMagnitude>.0001f)
+          foreach(var h in Physics.SphereCastAll(v.transform.position,1.5f,
+              step.normalized,step.magnitude,~0,QueryTriggerInteraction.Ignore)){
+            if(h.transform.IsChildOf(v.transform)) continue;
+            if(h.point.y<GroundHeight(h.point,v.transform)+.3f) continue;
+            next=v.transform.position; v.velocity*=.25f; break; }
         next.x=Mathf.Clamp(next.x,-72f,72f); next.z=Mathf.Clamp(next.z,-72f,64f);
         float floor=GroundHeight(next,v.transform)+1.15f;
         v.grounded=next.y<=floor+.05f&&vy<=0f;
@@ -118,10 +146,11 @@ namespace Stormpier {
         v.transform.position=next;
         v.transform.rotation=Quaternion.Euler(f*7f,v.yaw,-s*9f); // tilt feel
         if(v.rotor) v.rotor.Rotate(0,dt*900f,0,Space.Self);
+        if(v.tailRotor) v.tailRotor.Rotate(dt*1400f,0,0,Space.Self);
         v.gunCool-=dt;
         if(Input.GetMouseButton(0)&&v.gunCool<=0) FireMinigun(gm,v);
         float alt=Mathf.Max(0f,next.y-floor+1.15f);
-        HUD.VehicleHud("HELICOPTER  ALT "+Mathf.RoundToInt(alt)+" m   SPD "+
+        HUD.VehicleHud("HELICOPTER  HULL "+Mathf.CeilToInt(v.health)+"  ALT "+Mathf.RoundToInt(alt)+" m   SPD "+
           Mathf.RoundToInt(move.magnitude*3.6f)+" km/h   HDG "+
           Mathf.RoundToInt(((v.yaw%360)+360)%360)+"°"+
           (v.grounded?"   LANDED — V to exit":""),true);
@@ -173,15 +202,22 @@ namespace Stormpier {
       Vector3 dir=gm.player.LookDir;
       dir=(dir+gm.player.cam.transform.right*Random.Range(-.012f,.012f)+
            gm.player.cam.transform.up*Random.Range(-.012f,.012f)).normalized;
-      Vector3 end=from+dir*180f;
-      if(Physics.Raycast(from,dir,out RaycastHit h,180f,~0,
+      Vector3 end=from+dir*220f;
+      // RaycastAll + skip own airframe/player: pod ray used to hit itself
+      RaycastHit best=default; bool found=false;
+      foreach(var h in Physics.RaycastAll(from,dir,220f,~0,
           QueryTriggerInteraction.Ignore)){
-        end=h.point;
-        var hp=h.collider.GetComponentInParent<Health>();
-        if(hp!=null&&hp.gameObject!=gm.player.gameObject){
-          bool wasDead=hp.Dead; hp.TakeDamage(9f,"You");
-          HUD.Hitmarker(!wasDead&&hp.Dead);
-        } else ImpactFX.Spawn(h.point,h.normal,h.collider.sharedMaterial); }
+        if(h.transform.IsChildOf(v.transform)||
+           h.transform.IsChildOf(gm.player.transform)) continue;
+        if(!found||h.distance<best.distance){ best=h; found=true; } }
+      if(found){ end=best.point;
+        var hp=best.collider.GetComponentInParent<Health>();
+        if(hp!=null){ bool wasDead=hp.Dead;
+          hp.TakeDamage(14f,"You"); HUD.Hitmarker(!wasDead&&hp.Dead);
+          var ai=best.collider.GetComponentInParent<EnemyAI>();
+          if(ai) ai.Alert();
+        } else ImpactFX.Spawn(best.point,best.normal,best.collider.sharedMaterial); }
+      foreach(var ai in gm.Alive) if(ai) ai.Alert(); // gunfire alerts map
       TracerFX.Spawn(from,end,new Color(1f,.85f,.4f));
     }
     // ---------- procedural vehicle models ----------
@@ -266,6 +302,16 @@ namespace Stormpier {
           new Vector3(.1f,.8f,.1f),M(Color.black));
         ParityWorld.Box(g.transform,"SkidLeg",new Vector3(sx,-.65f,-.9f),
           new Vector3(.1f,.8f,.1f),M(Color.black)); }
+      ParityWorld.Box(g.transform,"Stripe",new Vector3(0,-.25f,.4f),
+        new Vector3(2.16f,.32f,3.4f),M(new Color(.95f,.55f,.1f),.4f,.6f));
+      ParityWorld.Box(g.transform,"Intake",new Vector3(0,1.05f,-.6f),
+        new Vector3(1.1f,.45f,1.6f),M(new Color(.12f,.14f,.16f),.6f,.5f));
+      var tailRotor=new GameObject("TailRotor").transform;
+      tailRotor.SetParent(g.transform,false);
+      tailRotor.localPosition=new Vector3(.32f,.95f,-6.2f);
+      ParityWorld.Box(tailRotor,"TailBlade",Vector3.zero,
+        new Vector3(.06f,1.7f,.22f),M(Color.black));
+      foreach(var b in tailRotor.GetComponentsInChildren<Collider>()) b.enabled=false;
       var podL=new GameObject("PodL").transform; podL.SetParent(g.transform,false);
       podL.localPosition=new Vector3(-1.35f,-.45f,1.2f);
       var podR=new GameObject("PodR").transform; podR.SetParent(g.transform,false);
@@ -276,7 +322,7 @@ namespace Stormpier {
         new Vector3(.42f,.42f,1.5f),M(new Color(.16f,.18f,.20f),.5f,.6f));
       var v=g.AddComponent<Vehicle>(); v.kind=VehicleKind.Helicopter;
       v.displayName="Helicopter"; v.rotor=rotor; v.glass=glass.transform;
-      v.podL=podL; v.podR=podR; v.seatLocal=new Vector3(0,.45f,1.1f);
+      v.podL=podL; v.podR=podR; v.tailRotor=tailRotor; v.seatLocal=new Vector3(0,.45f,1.1f);
       return v; }
   }
 }

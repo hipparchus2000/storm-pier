@@ -11,7 +11,7 @@ namespace Stormpier {
     Image hpFill, hitmarker, vignette, dmgDir;
     readonly System.Collections.Generic.List<Image> vehicleFrame=
       new System.Collections.Generic.List<Image>();
-    RectTransform minimap; readonly List<Image> blips=new List<Image>(); Image playerBlip;
+    RectTransform minimap; readonly List<Image> blips=new List<Image>(); Image playerBlip; readonly List<Image> vehicleBlips=new List<Image>();
     float bannerT, hitT, dmgT;
     readonly Queue<string> feed=new Queue<string>();
     public static void Refresh(){ if(I) I.RefreshNow(); }
@@ -115,6 +115,8 @@ namespace Stormpier {
         var b=MakeImage(root,new Color(1f,.22f,.15f),new Vector2(0,1),
           new Vector2(140,-140),new Vector2(13,13));
         blips.Add(b); }
+      for(int i=0;i<3;i++) vehicleBlips.Add(MakeImage(root,
+        new Color(.2f,.9f,1f),new Vector2(0,1),new Vector2(140,-140),new Vector2(12,12)));
       playerBlip=MakeImage(root,Color.white,new Vector2(0,1),
         new Vector2(140,-140),new Vector2(15,15));
     }
@@ -175,6 +177,11 @@ namespace Stormpier {
         new Vector2(140+Mathf.Clamp(pp.x,-85,85)*1.2f,-140+Mathf.Clamp(pp.z,-90,75)*1.2f);
       playerBlip.rectTransform.localRotation=
         Quaternion.Euler(0,0,-gm.player.transform.eulerAngles.y);
+      var vpos=VehicleManager.Positions;
+      for(int i=0;i<vehicleBlips.Count;i++){
+        vehicleBlips[i].enabled=i<vpos.Count;
+        if(i<vpos.Count) vehicleBlips[i].rectTransform.anchoredPosition=new Vector2(
+          140+Mathf.Clamp(vpos[i].x,-85,85)*1.2f,-140+Mathf.Clamp(vpos[i].z,-90,75)*1.2f); }
       for(int i=0;i<blips.Count;i++){
         if(i<gm.Alive.Count&&gm.Alive[i]!=null){
           Vector3 e=gm.Alive[i].transform.position;

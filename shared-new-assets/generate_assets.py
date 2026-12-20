@@ -188,6 +188,11 @@ def model_heli():
         for z in (-1.7, 0.7):
             b.box("asphalt", x * 0.82, 0.55, z, 0.1, 0.75, 0.1)
         b.cylinder("asphalt", x * 1.25, 0.85, -1.85, 0.17, 0.85, 10, axis="z")  # minigun pods
+        b.box("signal_yellow", x * 1.02, 1.05, -0.4, 0.06, 0.28, 3.2)  # side stripe
+        b.box("deep_sea", x * 1.02, 1.72, 0.55, 0.06, 0.55, 0.9)      # cabin windows
+    b.box("asphalt", 0, 2.28, 0.75, 1.0, 0.42, 1.5)                   # engine intake
+    b.box("signal_red", 0, 0.62, -2.28, 0.5, 0.18, 0.08)              # nose light
+    b.box("asphalt", 0, 2.7, -0.3, 0.42, 0.07, 9.6)                   # second rotor blade
     return b
 
 
@@ -251,6 +256,11 @@ def model_enemy():
     b.box("plaster", 0, 1.78, 0, 0.36, 0.4, 0.36)                   # head
     b.cylinder("enemy", 0, 2.02, 0, 0.27, 0.2, 12)                  # helmet
     b.box("asphalt", 0.28, 1.22, -0.55, 0.11, 0.16, 0.85)           # rifle
+    b.box("signal_red", 0, 1.86, -0.19, 0.3, 0.08, 0.04)              # visor
+    b.box("asphalt", 0, 1.18, 0.26, 0.5, 0.62, 0.16)                 # backpack
+    for x in (-0.18, 0.0, 0.18):
+        b.box("asphalt", x, 0.92, -0.24, 0.13, 0.18, 0.06)            # pouches
+    b.box("signal_yellow", 0, 2.42, 0, 0.3, 0.3, 0.3)                 # overhead marker
     return b
 
 
@@ -282,32 +292,32 @@ def shade(colour_key, factor):
 def make_textures(folder):
     folder.mkdir(parents=True, exist_ok=True)
     rng = random.Random(20261220)  # fixed seed: reproducible assets
-    noise = [[rng.uniform(0.86, 1.08) for _ in range(256)] for _ in range(256)]
+    noise = [[rng.uniform(0.86, 1.08) for _ in range(512)] for _ in range(512)]
 
     def concrete(x, y):
         f = noise[y][x]
-        if x % 64 == 0 or y % 64 == 0:
+        if x % 128 == 0 or y % 128 == 0:
             f *= 0.72
         return shade("concrete", f)
 
     def pier_wood(x, y):
-        plank = (y // 32) % 2
+        plank = (y // 64) % 2
         grain = 0.9 + 0.14 * math.sin(x * 0.55 + plank * 2.1)
         f = noise[y][x] * grain * (0.92 if plank else 1.05)
-        if y % 32 == 0:
+        if y % 64 == 0:
             f *= 0.55
         return shade("pier_wood", f)
 
     def brick(x, y):
-        row = y // 21
-        offset = 32 if row % 2 else 0
-        if y % 21 == 0 or (x + offset) % 64 == 0:
+        row = y // 42
+        offset = 64 if row % 2 else 0
+        if y % 42 == 0 or (x + offset) % 128 == 0:
             return shade("plaster", 0.8 * noise[y][x])
-        return shade("brick", noise[y][x] * (0.9 + 0.18 * ((x // 64 + row) % 3) / 2))
+        return shade("brick", noise[y][x] * (0.9 + 0.18 * ((x // 128 + row) % 3) / 2))
 
     def metal(x, y):
         f = noise[y][x] * (0.94 + 0.08 * math.sin(x * 0.12))
-        if (x % 85 in (4, 80)) and (y % 85 in (4, 80)):
+        if (x % 170 in (8, 160)) and (y % 170 in (8, 160)):
             f *= 0.55  # rivets
         return shade("trim_teal", f)
 
@@ -316,12 +326,12 @@ def make_textures(folder):
         return shade("sea", wave * noise[y][x])
 
     def hazard(x, y):
-        return shade("signal_yellow" if ((x + y) // 36) % 2 else "asphalt", noise[y][x])
+        return shade("signal_yellow" if ((x + y) // 72) % 2 else "asphalt", noise[y][x])
 
     for name, fn in [("concrete", concrete), ("pier_wood", pier_wood),
                      ("brick", brick), ("metal", metal), ("water", water),
                      ("hazard", hazard)]:
-        write_png(folder / f"{name}.png", 256, fn)
+        write_png(folder / f"{name}.png", 512, fn)
 
 
 # ---------------------------------------------------------------------- audio

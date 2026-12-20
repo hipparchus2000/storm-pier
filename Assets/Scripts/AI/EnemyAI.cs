@@ -12,6 +12,7 @@ namespace Stormpier {
     float fireT, strafeT, strafeDir=1, gait, burstLeft, burstPause;
     float sightRange=65f, preferred=16f, damage=8f, accuracy=.16f;
     bool alerted;
+    public void Alert(){ alerted=true; }
     void Awake(){
       agent=GetComponent<NavMeshAgent>(); health=GetComponent<Health>();
       switch(kind){
@@ -29,13 +30,15 @@ namespace Stormpier {
     void Update(){
       if(player==null||health.Dead||GameManager.Instance==null||!GameManager.Instance.Playing) return;
       Vector3 to=player.position-transform.position; float dist=to.magnitude;
-      bool sees=dist<sightRange&&LineOfSight();
+      bool heli=VehicleManager.InHelicopter;
+      bool sees=dist<(heli?110f:sightRange)&&LineOfSight();
       if(sees) alerted=true;
       if(!alerted){ Patrol(); Animate(0); return; }
       // positioning: close to preferred range, strafe, keep cover distance
       strafeT-=Time.deltaTime; if(strafeT<0){ strafeDir*=-1; strafeT=Random.Range(1.2f,3f); }
       Vector3 dest=transform.position;
-      if(dist>preferred+2||!sees) dest=player.position;
+      if(heli){ dest=player.position; dest.y=transform.position.y; }
+      else if(dist>preferred+2||!sees) dest=player.position;
       else if(dist<preferred-3) dest=transform.position-to.normalized*6f;
       dest+=Vector3.Cross(Vector3.up,to.normalized)*strafeDir*3.5f;
       if(agent.isOnNavMesh) agent.SetDestination(dest);
@@ -46,7 +49,7 @@ namespace Stormpier {
       Animate(agent.velocity.magnitude);
       // burst fire with lead + inaccuracy that tightens when player is still
       fireT-=Time.deltaTime;
-      if(sees&&dist<55f&&fireT<=0){
+      if(sees&&dist<(heli?95f:55f)&&fireT<=0){
         if(burstLeft<=0){ burstLeft=kind==EnemyKind.Marksman?1:Random.Range(3,7); burstPause=Random.Range(.7f,1.6f); }
         Shoot(dist); burstLeft--;
         fireT=burstLeft>0?(kind==EnemyKind.Marksman?1.4f:.13f):burstPause;
@@ -80,7 +83,9 @@ namespace Stormpier {
       if(Physics.Raycast(from,dir,out RaycastHit h,90f,~0,QueryTriggerInteraction.Ignore)){
         end=h.point;
         var hp=h.collider.GetComponentInParent<Health>();
-        if(hp!=null&&hp==playerHealth){ hp.TakeDamage(damage,displayName); HUD.DamageFrom(transform.position); }
+        if(hp!=null&&hp==playerHealth){
+          if(VehicleManager.Occupied) VehicleManager.DamageCurrent(damage*.7f,displayName);
+          else { hp.TakeDamage(damage,displayName); HUD.DamageFrom(transform.position); } }
         else ImpactFX.Spawn(h.point,h.normal,h.collider.sharedMaterial);
       }
       TracerFX.Spawn(from,end,new Color(1f,.45f,.3f));
