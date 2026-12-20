@@ -11,6 +11,11 @@ Windows laptop first; Android is a secondary export from the same project.
 subfolder. See `unity/README.md` for why, and for the shared-assets import.
 
 ## Install (exact)
+
+Scripted: `powershell -ExecutionPolicy Bypass -File tools\install-unity.ps1`
+from the repo root (winget Hub + Hub CLI editor/modules below;
+sign-in/licence manual). Or manually:
+
 1. Install **Unity Hub** from unity.com.
 2. In Hub → Installs → Install Editor → **2022.3.62f1** (the exact version
    in `ProjectSettings/ProjectVersion.txt`; any 2022.3 LTS will open it,

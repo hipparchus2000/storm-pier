@@ -15,7 +15,19 @@ Playtest/soak notes and improvement list awaiting Jeff's go: `PLAYTEST-2026-12-2
 ## Godot and Unity versions (PC mainly, Android secondary, no iOS)
 
 Started 20 Dec 2026 at Jeff's go, parity with stormpier3, new assets only
-(no HTML assets copied, no duplicated binaries between engines):
+(no HTML assets copied, no duplicated binaries between engines).
+
+Windows install scripts (run yourself in PowerShell from repo root,
+idempotent, prompts before installing):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-godot.ps1
+powershell -ExecutionPolicy Bypass -File tools\install-unity.ps1
+```
+
+Godot script: winget Godot 4.3 + matching export templates.
+Unity script: winget Unity Hub, then Hub CLI editor 2022.3.62f1 +
+Windows IL2CPP + Android modules (Hub sign-in/licence stays manual).
 
 - `godot/` — Godot 4.x project, verified headless (Godot 4.3 smoke test).
   See `godot/README.md` for install/open/run/export Windows + Android.

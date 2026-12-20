@@ -13,7 +13,9 @@ fully without them (procedural meshes + synthesised fallback audio).
 
 ## Run on PC
 
-1. Install Godot 4.3+ (standard, not .NET).
+1. Install Godot 4.3+ (standard, not .NET) — or run
+   `powershell -ExecutionPolicy Bypass -File tools\install-godot.ps1`
+   from the repo root (winget + matching export templates).
 2. Open/import this `godot/` folder, press Play (F5).
 3. Click **DEPLOY** (or Enter). Mouse captures; Esc releases/pauses.
 
