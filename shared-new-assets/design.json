@@ -1,0 +1,112 @@
+{
+  "enemy": {
+    "damage_per_shot": 7,
+    "health": 60,
+    "preferred_range": 13.0,
+    "score": 100,
+    "shot_interval_s": 1.15,
+    "speed": 3.4
+  },
+  "name": "Stormpier shared design (single source for Godot + Unity)",
+  "palette": {
+    "asphalt": "#3c4147",
+    "brick": "#a3543f",
+    "concrete": "#9aa0a3",
+    "crate": "#b0894f",
+    "deep_sea": "#0d4258",
+    "enemy": "#8c2f39",
+    "hud": "#bff3ff",
+    "lighthouse_red": "#c93b32",
+    "lighthouse_white": "#f4f1e8",
+    "pier_wood": "#8a623d",
+    "plaster": "#e8dcc3",
+    "roof": "#5b3a4a",
+    "sea": "#1b6f8e",
+    "signal_red": "#c93b32",
+    "signal_yellow": "#f2c230",
+    "train": "#7a4a8c",
+    "trim_teal": "#177e7a",
+    "vehicle_car": "#d96c2c",
+    "vehicle_heli": "#38618c",
+    "vehicle_tank": "#5a6b46"
+  },
+  "player": {
+    "eye_height": 1.62,
+    "health": 100,
+    "jump_velocity": 7.0,
+    "respawns": 3,
+    "sprint_speed": 9.5,
+    "walk_speed": 6.0
+  },
+  "subway": {
+    "protected_while_riding": true,
+    "ride_s": 2.6,
+    "stations": [
+      "Harbour",
+      "Pier",
+      "Castle",
+      "Town"
+    ]
+  },
+  "vehicles": {
+    "car": {
+      "accel": 14.0,
+      "health": 220,
+      "top_speed": 24.0,
+      "turn_deg_s": 95.0
+    },
+    "heli": {
+      "accel": 16.0,
+      "climb_speed": 9.0,
+      "health": 320,
+      "minigun_damage": 9,
+      "minigun_rpm": 750,
+      "top_speed": 26.0
+    },
+    "tank": {
+      "accel": 6.0,
+      "cannon_cooldown_s": 1.6,
+      "cannon_damage": 160,
+      "cannon_radius": 6.5,
+      "health": 600,
+      "top_speed": 11.0,
+      "turn_deg_s": 55.0
+    }
+  },
+  "version": 1,
+  "waves": {
+    "base_count": 5,
+    "count_growth": 3,
+    "health_growth_per_wave": 8,
+    "intermission_s": 6.0
+  },
+  "weapons": {
+    "marksman": {
+      "damage": 90,
+      "magazine": 5,
+      "pellets": 1,
+      "reload_s": 2.0,
+      "reserve": 30,
+      "rpm": 45,
+      "spread_deg": 0.05
+    },
+    "rifle": {
+      "damage": 18,
+      "magazine": 30,
+      "pellets": 1,
+      "reload_s": 1.4,
+      "reserve": 180,
+      "rpm": 520,
+      "spread_deg": 0.7
+    },
+    "shotgun": {
+      "damage": 11,
+      "magazine": 6,
+      "pellets": 8,
+      "reload_s": 2.2,
+      "reserve": 36,
+      "rpm": 70,
+      "spread_deg": 4.5
+    }
+  }
+}

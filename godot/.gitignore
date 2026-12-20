@@ -1,0 +1,10 @@
+# Godot editor/import cache and locally linked shared assets (see
+# ../shared-new-assets/README.md). Never commit duplicated binaries.
+.godot/
+assets/generated/
+design.json
+export/
+*.apk
+*.aab
+*.exe
+*.pck

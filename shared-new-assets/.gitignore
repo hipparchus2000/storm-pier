@@ -1,0 +1,3 @@
+# Generated binaries are reproducible from generate_assets.py + design.json.
+generated/
+__pycache__/

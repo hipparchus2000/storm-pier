@@ -12,6 +12,19 @@ Stormpier 3 adds an efficiency pass over stormpier2 (capped device-pixel ratio, 
 
 Playtest/soak notes and improvement list awaiting Jeff's go: `PLAYTEST-2026-12-20.md`.
 
-## Unity project (PC / Steam)
+## Godot and Unity versions (PC mainly, Android secondary, no iOS)
 
-Unity 2022.3 LTS project in `Assets/`, `Packages/`, `ProjectSettings/`. See `UNITY-README.md` and `Docs/STEAM-PLAN.md`. Not yet compiled in Unity — first open may surface API nits; use Stormpier menu Build Everything.
+Started 20 Dec 2026 at Jeff's go, parity with stormpier3, new assets only
+(no HTML assets copied, no duplicated binaries between engines):
+
+- `godot/` — Godot 4.x project, verified headless (Godot 4.3 smoke test).
+  See `godot/README.md` for install/open/run/export Windows + Android.
+- Unity 2022.3.62f1 project at repo root (`Assets/`, `Packages/`,
+  `ProjectSettings/`; `unity/README.md` explains why it stays at root).
+  See `UNITY-README.md`. Not yet compiled in Unity — first open on Jeff's
+  PC may surface API nits; use Stormpier menu Build Everything.
+- `shared-new-assets/` — single source of new assets for all environments:
+  `design.json` palette/balance + `generate_assets.py` (stdlib) generating
+  OBJ models, PNG textures, WAV sounds into gitignored `generated/`.
+  Import/link scripts per engine; generated binaries are never duplicated
+  in the repo.

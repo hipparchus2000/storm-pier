@@ -1,0 +1,44 @@
+; Engine configuration file.
+; Stormpier -- Godot 4.x slice. Target: Windows PC first, Android second.
+; It's best edited using the editor UI and not directly.
+
+config_version=5
+
+[application]
+
+config/name="Stormpier"
+config/description="Free-roaming FPS: pier, harbour town, vehicles and subway. Windows PC primary, Android secondary."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.051, 0.259, 0.345, 1)
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation="landscape"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[physics]
+
+3d/run_on_separate_thread=false
+common/physics_ticks_per_second=60
+
+[rendering]
+
+; Mobile renderer: fast on Windows PC and the same path Android uses,
+; so PC playtesting predicts Android performance honestly.
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=2
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.36, 0.62, 0.78, 1)
+scaling_3d/scale=1.0
