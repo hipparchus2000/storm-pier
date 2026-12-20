@@ -53,6 +53,7 @@ html,body{height:100%;overflow:hidden;background:#07131f;font-family:'Segoe UI',
 #fps{position:absolute;right:24px;top:82px;font-size:13px;opacity:.75}
 #prompt{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:19px;font-weight:800;color:#ffd166;background:rgba(4,20,32,.55);padding:7px 16px;border-radius:9px;border:1px solid rgba(255,179,64,.5);white-space:nowrap}
 #prompt:empty{display:none}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:none}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(4,18,30,.30),rgba(4,18,30,.80));z-index:5;overflow-y:auto;padding:16px 0}
 .card{max-width:760px;width:94vw;text-align:center;background:rgba(6,25,40,.90);border:1px solid rgba(255,179,64,.55);border-radius:18px;padding:26px 34px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
 h1{font-size:56px;letter-spacing:5px;color:#ffd166;line-height:1}
@@ -83,7 +84,7 @@ b.key{background:#fff;color:#102a40;border-radius:5px;padding:1px 7px;margin-rig
   <canvas id="compass" width="380" height="28"></canvas>
   <div id="top"><div id="level">Level</div><div id="score">Score</div></div>
   <div id="objective"></div><div id="fps"></div><div id="feed"></div>
-  <div id="msg"></div><div id="sub"></div><div id="prompt"></div>
+  <div id="fade"></div><div id="msg"></div><div id="sub"></div><div id="prompt"></div>
   <div id="cross"><div class="dot"></div></div><div id="hit">+</div><div id="dmgdir"></div>
   <div id="bottom">
     <div><div class="label">Health</div><div class="big" id="hp">100</div><div id="hpbar"><div id="hpfill"></div></div>
@@ -747,7 +748,7 @@ function building(x,z,w,d,h,wallCol,wallMat,roofCol,opts){
   B(SA,x,h-0.18,z,w+0.35,0.36,d+0.35,COL.concrete,MAT.concrete);          /* cornice */
   if(opts.flatRoof){
     if(opts.enterable){ /* roof slab with a real hole over the stair top + bulkhead */
-      const hx1=x+w/2-3.15,hx2=x+w/2+0.11,hz1=z+d/2-Math.min(d*0.55,7.5);
+      const hx1=x+w/2-3.65,hx2=x+w/2+0.11,hz1=z-d/2+0.25; /* hole over FULL stair strip: partial hole put bulkhead north wall + roof slab across final flight at head height (Jeff: can't get up stairs) */
       RBOX(SA,(x-w/2-0.11+hx1)/2,h+0.25,z,hx1-(x-w/2-0.11),0.52,d+0.22,0.12,COL.concreteDark,MAT.concrete);
       RBOX(SA,(hx1+hx2)/2,h+0.25,(z-d/2-0.11+hz1)/2,hx2-hx1,0.52,hz1-(z-d/2-0.11),0.12,COL.concreteDark,MAT.concrete);
       /* bulkhead hut over stair arrival, door gap on its west side */
@@ -840,7 +841,7 @@ function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
   /* Two-lane switchback: west lane up to a north half-landing, east
      lane back south to the next floor. Solid step masses (no floating
      slabs/gaps), balustrades with collision so you cannot fall off. */
-  const sx1=x+w/2-3.10,sx2=x+w/2-t-0.05;         /* stair strip, east wall */
+  const sx1=x+w/2-3.60,sx2=x+w/2-t-0.05; /* wider lanes: 1.54m vs player diameter 1.1m */         /* stair strip, east wall */
   const laneW=(sx2-sx1-0.12)/2;
   const laneAx=sx1+laneW/2,laneBx=sx2-laneW/2,divX=(sx1+sx2)/2;
   const zS=z+d/2-1.35,zN=z-d/2+1.75;             /* flight ends (south/north) */
@@ -879,7 +880,7 @@ function enterableShell(x,z,w,d,h,wallCol,wallMat,opts){
     floorSurf(sx1,z-d/2+0.3,sx2,zN+0.1,yM);
     /* balustrade collision: divider between lanes + west edge of west
        lane (gap at south entry) + slab edge handled below */
-    solid(divX,(zS+zN)/2,0.12,Math.abs(zS-zN)-0.4,(y1-y0)+1.0,y0);
+    solid(divX,(zS-1.3+zN+0.2)/2,0.12,Math.abs(zS-1.3-(zN+0.2)),(y1-y0)+1.0,y0); /* divider stops 1.3m short of south entry so you can turn in/out */
     solid(sx1+0.03,(zN+zS-1.7)/2,0.12,Math.abs(zS-1.7-zN),(y1-y0)+1.0,y0);
     if(f<nF-1){ /* slab above, hole over stair strip, south arrival landing */
       const sy=(f+1)*storey;
@@ -1431,7 +1432,7 @@ function buildTown(rng,L){
     container(p[0],p[1],0,0,cc[i%4]);if(i%2===0)container(p[0],p[1],0.02,1,cc[(i+1)%4]);});
   paved(0,-58,140,24,COL.asphalt,MAT.asphalt);
   crane(-22,-60,Math.PI/2,0.85,[.92,.55,.16]);
-  container(-48,-58,0,0,cc[1]);container(30,-58,0,0,cc[0]);container(39,-58,0,1,cc[2]);
+  container(-38,-58,0,0,cc[1]); /* was inside enterable building stair strip */container(30,-58,0,0,cc[0]);container(39,-58,0,1,cc[2]);
   for(let i=0;i<7;i++)rocks(70+i*3.6,-74-i*3.4,2.5,rng);
   lighthouseLamp=lighthouse(98,-100,24,true);
   boat(-8,-104,0.4,COL.white,true);boat(42,-116,-0.8,[.75,.25,.2],false);boat(-58,-124,1.2,[.22,.48,.72],true);
@@ -1450,7 +1451,7 @@ function buildTown(rng,L){
   lampRow([[-6,-30],[6,-30],[-6,30],[6,30],[-30,-6],[30,-6],[-30,6],[30,6],
            [-42,-42],[42,-42],[-42,42],[42,42],[0,-64],[-36,-64],[36,-64]],L.lampsLit);
   coverScatter([[-8,-20,0],[8,20,0],[-20,-8,1.57],[20,8,1.57],[-44,0,0],[44,0,0],
-                [0,-46,0],[-36,20,0],[36,-20,0],[14,-14,0.7],[-14,14,0.7]],rng);
+                [0,-46,0],[-36,20,0],[36,-20,0],[7,-15,0.7] /* was on Market Square subway stairs */,[-14,14,0.7]],rng);
   spawnPoints=[[0,-54],[-36,-36],[36,-36],[0,-36],[-36,0],[36,0],[0,20],[-36,36],[36,36],
                [-54,0],[54,0],[6,-64],[-20,-36],[20,36],[-36,-54],[36,54]];
   targetSpots=[[-8,24],[8,24],[-16,8],[16,-8],[0,-24],[-24,-16]];
@@ -1524,7 +1525,7 @@ function buildCastle(rng,L){
       CYL(SA,sx+lx,0.28,sz+lz,0.07,0.07,0.56,[.25,.22,.2],MAT.plain,6);}
   rocks(-18,-24,2.6,rng);rocks(24,-20,3,rng);rocks(-56,24,3.4,rng);
   lampRow([[-6,44],[6,44],[-6,16],[6,16],[-6,-8],[6,-8],[-24,22],[24,34],[44,-27],[52,-38]],true);
-  coverScatter([[-8,34,0],[8,6,0],[-9,-18,0],[10,-24,0],[-26,28,0],[28,28,0],
+  coverScatter([[-8,34,0],[8,6,0],[-9,-18,0],[16,-28,0] /* was on Castle Gate subway stairs */,[-26,28,0],[28,28,0],
                 [-14,-40,0],[15,-42,0],[38,-30,1.57],[-40,10,0.6]],rng);
   spawnPoints=[[0,-44],[-16,-44],[16,-44],[0,-24],[-18,28],[18,28],[0,10],[-42,28],[42,28],
                [50,-30],[-30,-10],[30,-12],[0,52],[-52,10],[52,36],[-14,-56]];
@@ -2078,16 +2079,25 @@ function update(dt,now){
   const vl=Math.hypot(vx,vz)||1;
   const speed=(sprint?9.6:6.9)*(1-adsT*0.45)*(1-player.crouch*0.45);
   const moving=(fx||sx)?1:0;
-  if(moving){player.x+=vx/vl*speed*dt;player.z+=vz/vl*speed*dt;player.bob+=dt*speed*1.35;}
+  if(moving)player.bob+=dt*speed*1.35;
   if(!activeVehicle&&!subway){
-    const g0=groundAt(player.x,player.z,player.y);
-    if(keys.Space&&player.y<=g0+0.05&&player.crouch<0.4)player.vy=6.6;
-    player.vy-=17.5*dt;player.y+=player.vy*dt;
-    const g=groundAt(player.x,player.z,Math.max(player.y,g0));
-    if(player.y<=g){player.y=g;player.vy=0;}
-    collide(player,.55);
+    /* Sub-step movement (<=0.12m per step) with ground snap + collide
+       each step: at low FPS a single 0.35m step wedged the player
+       against stair balustrades/walls and climbing stalled. */
+    const g00=groundAt(player.x,player.z,player.y);
+    if(keys.Space&&player.y<=g00+0.05&&player.crouch<0.4)player.vy=6.6;
+    player.vy-=17.5*dt;
+    const dist=moving?speed*dt:0,steps=Math.max(1,Math.ceil(dist/0.12));
+    for(let si=0;si<steps;si++){
+      if(moving){player.x+=vx/vl*dist/steps;player.z+=vz/vl*dist/steps;}
+      const g0=groundAt(player.x,player.z,player.y);
+      player.y+=player.vy*dt/steps;
+      const g=groundAt(player.x,player.z,Math.max(player.y,g0));
+      if(player.y<=g){player.y=g;if(player.vy<0)player.vy=0;}
+      collide(player,.55);
+    }
     updateSubwayStairs();
-  }
+  }else if(moving){player.x+=vx/vl*speed*dt;player.z+=vz/vl*speed*dt;}
   /* health regen after 5s out of fire */
   if(player.hp>0&&player.hp<100&&now-player.lastHurt>5){
     player.hp=Math.min(100,player.hp+dt*16);updateHUD();}
@@ -2395,7 +2405,7 @@ function startSubwayRide(dest){
   const dist=Math.hypot(dest.x-from.x,dest.z-from.z);
   subway={from:from,to:dest,t:0,dur:clamp(dist/17,4,9),dist:dist,phase:'board',boardT:0,
     bx:player.x,bz:player.z,
-    yaw:Math.atan2(dest.x-from.x,-(dest.z-from.z))};
+    yaw:Math.atan2(dest.x-from.x,-(dest.z-from.z)),fade:0};
   player.yaw=subway.yaw;player.pitch=0;adsHeld=false;adsToggle=false;
   say('Subway to '+dest.name,'Mind the doors — arriving shortly');
   noiseBurst(.5,.2,500);beep(440,.3,'sine',.06,180);updateHUD();
@@ -2481,34 +2491,67 @@ function updateVehicle(dt){
     (v.kind==='heli'?(v.landed?' · landed':' · alt '+Math.round(v.y)+' m'):'')+' · V exit');
   return true;
 }
+function setFade(v){const el=$('fade');if(el)el.style.opacity=v.toFixed(3);}
 function updateSubway(dt){
   if(!subway)return false;
-  if(subway.phase==='board'){ /* walk across the platform into the open train doors */
+  const easeK=k=>k*k*(3-2*k);
+  if(subway.phase==='board'){ /* walk across platform to centre open door */
     subway.boardT+=dt;
-    const bk=clamp(subway.boardT/0.9,0,1),be=bk*bk*(3-2*bk);
+    const bk=clamp(subway.boardT/1.1,0,1),be=easeK(bk);
     player.x=lerp(subway.bx,subway.from.x,be);
-    player.z=lerp(subway.bz,subway.from.z-6.9,be);
-    player.y=lerp(-3.2,-3.05,be);player.vy=0;player.bob=0;player.eyeH=1.62;
-    player.yaw=0; /* face north, into the train */
-    setPrompt('Boarding — mind the doors');
-    if(bk>=1){subway.phase='ride';say('Subway to '+subway.to.name,'Mind the doors — arriving shortly');}
+    player.z=lerp(subway.bz,subway.from.z-6.45,be);
+    player.y=-3.2;player.vy=0;player.eyeH=1.62;
+    player.bob+=dt*9; /* walking bob */
+    player.yaw=0;player.pitch=0; /* face north, into the train */
+    setPrompt('Boarding — step through the open doors');
+    if(bk>=1){subway.phase='enter';subway.boardT=0;
+      beep(880,.15,'sine',.06,120);}
     return true;
   }
+  if(subway.phase==='enter'){ /* step through doors, interior glimpse, doors close, fade */
+    subway.boardT+=dt;
+    const bk=clamp(subway.boardT/1.0,0,1),be=easeK(bk);
+    player.x=subway.from.x;
+    player.z=lerp(subway.from.z-6.45,subway.from.z-7.75,be);
+    player.y=lerp(-3.2,-3.05,be);player.vy=0;player.eyeH=1.62;
+    player.bob+=dt*7;player.yaw=0;player.pitch=0;
+    subway.fade=bk<0.55?0:(bk-0.55)/0.45;setFade(subway.fade);
+    setPrompt(bk<0.55?'Mind the doors':'Doors closing…');
+    if(bk>=1){subway.phase='ride';subway.t=0;
+      say('Subway to '+subway.to.name,'Mind the doors — arriving shortly');
+      noiseBurst(.5,.18,420);}
+    return true;
+  }
+  if(subway.phase==='alight'){ /* doors open, step out onto destination platform */
+    subway.boardT+=dt;
+    const bk=clamp(subway.boardT/1.2,0,1),be=easeK(bk);
+    player.x=subway.to.x;
+    player.z=lerp(subway.to.z-7.75,subway.to.z-4.9,be);
+    player.y=lerp(-3.05,-3.2,be);player.vy=0;player.eyeH=1.62;
+    player.bob+=dt*9;player.yaw=Math.PI;player.pitch=0; /* face south, platform + stairs */
+    subway.fade=bk<0.35?1-bk/0.35:0;setFade(subway.fade);
+    setPrompt(subway.to.name+' — alighting, mind the gap');
+    if(bk>=1){const dest=subway.to;subway=null;setFade(0);
+      player.x=dest.x;player.z=dest.z-4.9;player.y=-3.2;player.yaw=Math.PI;
+      say(dest.name,'You have arrived — walk up the stairs to the street');
+      setPrompt(dest.name+' platform — walk up the stairs ↑ to the street');
+      beep(880,.18,'sine',.08,240);updateHUD();}
+    return true;
+  }
+  /* ride */
   subway.t+=dt;
   const k=clamp(subway.t/subway.dur,0,1);
-  const ease=k*k*(3-2*k);
+  const ease=easeK(k);
   player.x=lerp(subway.from.x,subway.to.x,ease);
   player.z=lerp(subway.from.z,subway.to.z,ease);
-  player.y=-7;player.vy=0;player.bob=0;player.crouch=0;player.eyeH=1.62;
+  player.y=-7;player.vy=0;player.crouch=0;player.eyeH=1.62;
+  player.bob=Math.sin(subway.t*7)*0.35; /* carriage sway */
+  subway.fade=k<0.12?1-k/0.12:(k>0.88?(k-0.88)/0.12:0);setFade(subway.fade);
   if(Math.random()<dt*3)noiseBurst(.16,.07,420);
   setPrompt('Subway to '+subway.to.name+' · '+Math.ceil(subway.dur-subway.t)+' s');
-  if(k>=1){
-    const dest=subway.to;subway=null;
-    player.x=dest.x;player.z=dest.z-4.9;player.y=-3.2;player.yaw=Math.PI;
-    say(dest.name,'You have arrived — walk up the stairs to the street');
-    setPrompt(dest.name+' platform — walk up the stairs ↑ to the street');
-    beep(880,.18,'sine',.08,240);updateHUD();
-  }
+  if(k>=1){subway.phase='alight';subway.boardT=0;
+    player.x=subway.to.x;player.z=subway.to.z-7.75;player.y=-3.05;
+    beep(660,.2,'sine',.07,180);}
   return true;
 }
 function updatePrompt(){
@@ -2602,13 +2645,18 @@ function drawVehicle(a,at,v,now){
 }
 function drawSubwayRide(a,at,now){
   if(!subway)return;
-  const yaw=subway.yaw,ry=Math.PI/2-yaw;
-  const base={x:player.x,y:-7,z:player.z,yaw:yaw};
+  /* enter/alight: interior of the stationary train at the platform
+     (long axis east-west, doors on south side); ride: moving car. */
+  const atStation=subway.phase==='enter'||subway.phase==='alight';
+  const stn=subway.phase==='alight'?subway.to:subway.from;
+  const yaw=atStation?Math.PI/2:subway.yaw,ry=Math.PI/2-yaw;
+  const base=atStation?{x:stn.x,y:-3.32,z:stn.z-8.3,yaw:yaw}
+                      :{x:player.x,y:-7,z:player.z,yaw:yaw};
   const L=(lx,ly,lz)=>vehL(base,lx,ly,lz);
   const box=(arr,lx,ly,lz,sx,sy,sz,col,mat,alpha)=>{
     const p=L(lx,ly,lz);B(arr,p[0],p[1],p[2],sx,sy,sz,col,mat,ry,0,0,alpha);};
-  /* tunnel shell around the train */
-  box(a,0,-0.25,0,90,0.5,7.5,[.16,.17,.19],MAT.concrete);
+  /* tunnel shell around the train (ride only) */
+  if(!atStation){box(a,0,-0.25,0,90,0.5,7.5,[.16,.17,.19],MAT.concrete);
   box(a,0,4.6,0,90,0.5,7.5,[.20,.21,.24],MAT.concrete);
   box(a,0,2.1,-3.6,90,4.6,0.5,[.34,.36,.40],MAT.concrete);
   box(a,0,2.1,3.6,90,4.6,0.5,[.34,.36,.40],MAT.concrete);
@@ -2617,7 +2665,7 @@ function drawSubwayRide(a,at,now){
     const lx=i*9-(travelled%9);
     box(a,lx,3.9,-3.3,2.6,0.22,0.12,COL.glassLit,MAT.emissive);
     box(a,lx,3.9,3.3,2.6,0.22,0.12,COL.glassLit,MAT.emissive);
-    box(a,lx,0.35,-3.3,0.35,0.7,0.18,[.85,.65,.15],MAT.hazard);}
+    box(a,lx,0.35,-3.3,0.35,0.7,0.18,[.85,.65,.15],MAT.hazard);}}
   /* train car interior */
   box(a,0,0.12,0,13,0.24,3.1,[.42,.44,.48],MAT.metal);
   box(a,0,3.05,0,13,0.18,3.1,[.78,.80,.84],MAT.paint);
@@ -2634,6 +2682,13 @@ function drawSubwayRide(a,at,now){
   box(a,6.4,1.6,0,0.18,3.0,3.1,[.62,.20,.16],MAT.paint);
   box(a,-6.4,1.6,0,0.18,3.0,3.1,[.62,.20,.16],MAT.paint);
   box(a,6.28,2.0,0,0.06,0.9,1.5,[.35,.55,.70],MAT.glass);
+  if(atStation){ /* centre door leaves: close on enter, open on alight */
+    const dk=clamp(subway.boardT/1.0,0,1);
+    const open=subway.phase==='enter'?1-Math.max(0,(dk-0.45)/0.55):Math.min(1,dk/0.4);
+    for(const sd of[-1,1])
+      box(a,sd*(0.32+open*0.62),1.35,1.56,0.64,2.15,0.07,[.62,.20,.16],MAT.paint);
+    box(a,0,2.62,1.56,2.6,0.34,0.07,[.10,.28,.48],MAT.emissive); /* destination board */
+  }
 }
 
 /* ---------- rendering: humanoid bots (rounded articulated models) ---------- */
@@ -3331,7 +3386,7 @@ window.StormpierTest={
     const others=STATIONS[0].filter(s=>s!==st0);
     startSubwayRide(others[1]);
     ok('subway ride starts to '+others[1].name,!!subway&&subway.to===others[1]);
-    for(let i=0;i<400&&subway;i++)updateSubway(1/30);
+    for(let i=0;i<900&&subway;i++)updateSubway(1/30);
     ok('subway arrives on '+others[1].name+' platform, stairs up',
       !subway&&Math.hypot(player.x-others[1].x,player.z-(others[1].z-4.9))<1&&player.y===-3.2);
     player.x=others[1].x;player.z=others[1].z+4.6;player.y=0;subwayPick=null;
@@ -3396,11 +3451,53 @@ window.StormpierTest={
      startSubwayRide(dest);
      ok('boarding phase walks player to train before ride',
        !!(subway&&subway.phase==='board'));
-     for(let i=0;i<600&&subway;i++)updateSubway(1/30);
-     ok('ride still arrives on destination platform',!subway&&player.y===-3.2);}
+     const phases=[];let lastPh='';
+     for(let i=0;i<900&&subway;i++){if(subway.phase!==lastPh){phases.push(subway.phase);lastPh=subway.phase;}
+       updateSubway(1/30);}
+     ok('tube phases board->enter->ride->alight ('+phases.join('>')+')',
+       phases.join('>')==='board>enter>ride>alight');
+     ok('alight ends on destination platform facing stairs',
+       !subway&&player.y===-3.2&&Math.abs(player.yaw-Math.PI)<0.01);}
     {player.weapon=2;adsT=0;const unscoped=drawWeapon(0);
      adsT=1;const scoped=drawWeapon(0);adsT=0;
      ok('scoped: scope tube hidden, ring reticle centre clear',scoped<unscoped);}
+    /* --- v0.2.3: simulated walk up EVERY flight (Jeff: stairs better
+       but can't get up them). Root causes: roof hole/bulkhead north
+       wall across final flight at head height, narrow lanes, props
+       overlapping one stair strip + two subway entrances, single
+       big movement step wedging at low FPS. Waypoint-follow at
+       20fps with the same sub-stepped move/ground/collide as play. */
+    {const simWalk=(pts,startY)=>{
+       const pp={x:pts[0][0],y:startY,z:pts[0][1],vy:0};let wi=1,stuck=0;
+       for(let fr=0;fr<7200&&wi<pts.length;fr++){
+         const dx=pts[wi][0]-pp.x,dz=pts[wi][1]-pp.z,dist=Math.hypot(dx,dz);
+         if(dist<0.25){wi++;continue;}
+         const ox=pp.x,oz=pp.z,dt=1/20,step=6.9*dt,n=Math.ceil(step/0.12);
+         pp.vy-=17.5*dt;
+         for(let si=0;si<n;si++){
+           pp.x+=dx/dist*step/n;pp.z+=dz/dist*step/n;
+           const g0=groundAt(pp.x,pp.z,pp.y);pp.y+=pp.vy*dt/n;
+           const g=groundAt(pp.x,pp.z,Math.max(pp.y,g0));
+           if(pp.y<=g){pp.y=g;if(pp.vy<0)pp.vy=0;}
+           collide(pp,.55);}
+         if(Math.hypot(pp.x-ox,pp.z-oz)<step*0.15){if(++stuck>90)break;}else stuck=0;}
+       return {done:wi>=pts.length,y:pp.y};};
+     let allB=true,allS=true;const sFail=[];
+     for(let li=0;li<3;li++){buildLevel(li);
+       for(const b of enterables){const st=b.stair;
+         const pts=[[b.x,b.doorZ+2],[b.x,b.doorZ-1.5],[st.laneAx,b.doorZ-1.5],[st.laneAx,st.zS+0.3]];
+         for(let f=0;f<b.floors;f++){
+           pts.push([st.laneAx,st.zN-0.2],[st.laneBx,st.zN-0.2],[st.laneBx,st.zS+0.3]);
+           if(f<b.floors-1)pts.push([st.laneAx,st.zS+0.3]);}
+         pts.push([st.laneAx-1.4,b.doorZ-1.1],[b.x-2,b.z]);
+         const r=simWalk(pts,0);
+         if(!r.done||r.y<b.h)allB=false;}
+       for(const st of STATIONS[li]){
+         const up=simWalk([[st.x,st.z-4.9],[st.x,st.z-2.4],[st.x,st.z+2.8],[st.x,st.z+5]],-3.2);
+         const dn=simWalk([[st.x,st.z+5],[st.x,st.z+2.8],[st.x,st.z-2.4],[st.x,st.z-4.9]],0);
+         if(!up.done||up.y<-0.1||!dn.done||dn.y>-3){allS=false;sFail.push(st.name+' up'+up.done+'/'+up.y.toFixed(2)+' dn'+dn.done+'/'+dn.y.toFixed(2));}}}
+     ok('simulated walk: every building flight door->roof at 20fps',allB);
+     ok('simulated walk: every subway stair up+down at 20fps '+sFail.join(','),allS);}
     startGame('waves',0);
     return out.join('\n');
   }};
