@@ -7,11 +7,19 @@ namespace Stormpier {
   public class HUD : MonoBehaviour {
     static HUD I;
     Text hpText, ammoText, weaponText, scoreText, bannerText, subText, compassText, feedText;
+    Text pipsText, promptText, vehicleText;
     Image hpFill, hitmarker, vignette, dmgDir;
+    readonly System.Collections.Generic.List<Image> vehicleFrame=
+      new System.Collections.Generic.List<Image>();
     RectTransform minimap; readonly List<Image> blips=new List<Image>();
     float bannerT, hitT, dmgT;
     readonly Queue<string> feed=new Queue<string>();
     public static void Refresh(){ if(I) I.RefreshNow(); }
+    public static void SetPrompt(string s){ if(I) I.promptText.text=s; }
+    // Vehicle readout; heli=true also shows the occupied-view HUD frame/ring.
+    public static void VehicleHud(string s,bool heli){ if(I){
+      I.vehicleText.text=s;
+      foreach(var im in I.vehicleFrame) im.enabled=heli; } }
     public static void Banner(string m,string s=""){ if(I){ I.bannerText.text=m; I.subText.text=s; I.bannerT=2.6f; } }
     public static void Hitmarker(bool kill){ if(I){ I.hitT=.16f;
       I.hitmarker.color=kill?new Color(1f,.3f,.25f):Color.white; } }
@@ -43,6 +51,7 @@ namespace Stormpier {
       canvas.gameObject.AddComponent<CanvasScaler>().uiScaleMode=
         CanvasScaler.ScaleMode.ScaleWithScreenSize;
       canvas.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1920,1080);
+      canvas.gameObject.AddComponent<GraphicRaycaster>(); // touch buttons
       var root=canvas.transform;
       // crosshair
       MakeImage(root,new Color(1,1,1,.9f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(3,20));
@@ -63,6 +72,20 @@ namespace Stormpier {
       bannerText.color=new Color(1f,.78f,.3f);
       subText=MakeText(root,"",28,new Vector2(.5f,.72f),new Vector2(0,-58),TextAnchor.MiddleCenter);
       feedText=MakeText(root,"",22,new Vector2(1,1),new Vector2(-320,-150),TextAnchor.UpperRight);
+      // respawn pips (three respawns before game over), context prompt,
+      // vehicle readout + heli frame
+      pipsText=MakeText(root,"",34,new Vector2(0,0),new Vector2(150,140));
+      pipsText.color=new Color(1f,.78f,.3f);
+      promptText=MakeText(root,"",27,new Vector2(.5f,.30f),Vector2.zero,TextAnchor.MiddleCenter);
+      vehicleText=MakeText(root,"",28,new Vector2(.5f,0),new Vector2(0,54),TextAnchor.MiddleCenter);
+      vehicleText.color=new Color(.55f,.95f,.75f);
+      var fc=new Color(.55f,.95f,.75f,.55f);
+      vehicleFrame.Add(MakeImage(root,fc,new Vector2(.5f,.5f),new Vector2(0,330),new Vector2(900,4)));
+      vehicleFrame.Add(MakeImage(root,fc,new Vector2(.5f,.5f),new Vector2(0,-330),new Vector2(900,4)));
+      vehicleFrame.Add(MakeImage(root,fc,new Vector2(.5f,.5f),new Vector2(-450,0),new Vector2(4,664)));
+      vehicleFrame.Add(MakeImage(root,fc,new Vector2(.5f,.5f),new Vector2(450,0),new Vector2(4,664)));
+      foreach(var im in vehicleFrame) im.enabled=false;
+      if(Input.touchSupported) BuildTouchButtons(root);
       // minimap frame + blips
       var frame=MakeImage(root,new Color(.04f,.10f,.14f,.78f),new Vector2(0,1),
         new Vector2(118,-118),new Vector2(210,210));
@@ -72,6 +95,32 @@ namespace Stormpier {
         blips.Add(b); }
       MakeImage(root,Color.white,new Vector2(0,1),new Vector2(118,-118),new Vector2(11,11));
     }
+    // Android-ready touch buttons (secondary; PC mouse/keyboard primary).
+    void BuildTouchButtons(Transform root){
+      MakeTouchButton(root,"FIRE",new Vector2(1,0),new Vector2(-130,210),
+        ()=>WeaponSystem.TouchFire=true,()=>WeaponSystem.TouchFire=false);
+      MakeTouchButton(root,"JUMP",new Vector2(1,0),new Vector2(-290,150),
+        ()=>PlayerController.TouchJumpQueued=true,null);
+      MakeTouchButton(root,"USE",new Vector2(1,0),new Vector2(-130,360),
+        ()=>VehicleManager.TouchUseQueued=true,null);
+    }
+    void MakeTouchButton(Transform root,string label,Vector2 anchor,Vector2 pos,
+        UnityEngine.Events.UnityAction down,UnityEngine.Events.UnityAction up){
+      var go=new GameObject("Touch_"+label); go.transform.SetParent(root,false);
+      var im=go.AddComponent<Image>(); im.color=new Color(1,1,1,.18f);
+      var rt=go.GetComponent<RectTransform>(); rt.anchorMin=rt.anchorMax=anchor;
+      rt.anchoredPosition=pos; rt.sizeDelta=new Vector2(140,110);
+      var t=MakeText(go.transform,label,26,Vector2.zero,Vector2.zero,TextAnchor.MiddleCenter);
+      t.rectTransform.sizeDelta=new Vector2(140,110);
+      var trig=go.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+      AddTrigger(trig,UnityEngine.EventSystems.EventTriggerType.PointerDown,down);
+      if(up!=null) AddTrigger(trig,UnityEngine.EventSystems.EventTriggerType.PointerUp,up);
+    }
+    static void AddTrigger(UnityEngine.EventSystems.EventTrigger trig,
+        UnityEngine.EventSystems.EventTriggerType type,
+        UnityEngine.Events.UnityAction fn){
+      var e=new UnityEngine.EventSystems.EventTrigger.Entry{eventID=type};
+      e.callback.AddListener(_=>fn()); trig.triggers.Add(e); }
     void RefreshNow(){
       var gm=GameManager.Instance; if(gm==null||gm.playerHealth==null) return;
       hpText.text=Mathf.CeilToInt(gm.playerHealth.Current)+
@@ -80,6 +129,9 @@ namespace Stormpier {
       hpFill.color=gm.playerHealth.Current<30?new Color(.95f,.25f,.25f):new Color(.25f,.9f,.4f);
       weaponText.text=gm.weapons.CurrentName+(gm.weapons.Reloading?" — RELOADING":"");
       ammoText.text=gm.weapons.Ammo+" / "+gm.weapons.Reserve;
+      pipsText.text=gm.RespawnsLeft<0?"Respawns ∞":
+        "Respawns "+new string('●',gm.RespawnsLeft)+
+        new string('○',3-gm.RespawnsLeft);
       scoreText.text=gm.Mode==GameMode.Waves?$"Wave {gm.Wave}   Score {gm.Score}   Hostiles {gm.Alive.Count}":
         gm.Mode==GameMode.Deathmatch?$"Frags {gm.Kills}/25   Deaths {gm.Deaths}   {(int)gm.TimeLeft/60}:{(int)gm.TimeLeft%60:00}":
         $"Free Roam   Score {gm.Score}";

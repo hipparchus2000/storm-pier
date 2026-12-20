@@ -16,11 +16,14 @@ namespace Stormpier {
       Burst(pos,normal,new Color(.85f,.8f,.7f),10,2.6f,.35f,.035f);
       if(QualitySettings.GetQualityLevel()>0) Decal(pos,normal);
     }
-    public static void Explosion(Vector3 pos){
-      Burst(pos,Vector3.up,new Color(1f,.55f,.15f),70,8f,.9f,.16f);
-      Burst(pos,Vector3.up,new Color(.25f,.25f,.25f),36,4f,1.8f,.30f);
+    public static void Explosion(Vector3 pos,float scale=1f){
+      Burst(pos,Vector3.up,new Color(1f,.55f,.15f),
+        Mathf.RoundToInt(70*scale),8f*scale,.9f,.16f*scale);
+      Burst(pos,Vector3.up,new Color(.25f,.25f,.25f),
+        Mathf.RoundToInt(36*scale),4f*scale,1.8f,.30f*scale);
       var l=new GameObject("BoomLight").AddComponent<Light>();
-      l.transform.position=pos; l.color=new Color(1f,.6f,.25f); l.intensity=6f; l.range=18f;
+      l.transform.position=pos; l.color=new Color(1f,.6f,.25f);
+      l.intensity=6f*scale; l.range=18f*scale;
       Object.Destroy(l.gameObject,.28f);
     }
     static void Burst(Vector3 pos,Vector3 dir,Color col,int n,float speed,float life,float size){

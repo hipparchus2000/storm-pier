@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 namespace Stormpier {
   public class WeaponSystem : MonoBehaviour {
+    public static bool TouchFire; // Android FIRE button (secondary)
     public PlayerController player; public Transform viewRoot; public Transform muzzle;
     public Light muzzleLight; public ParticleSystem muzzleFlash;
     WeaponDefinition[] defs; int[] ammo, reserve; int cur; float cool, reloadT, swayX, swayY, kick;
@@ -19,12 +20,17 @@ namespace Stormpier {
       basePos=viewRoot.localPosition;
     }
     void Update(){
-      if(GameManager.Instance==null||!GameManager.Instance.Playing) return;
+      if(GameManager.Instance==null||!GameManager.Instance.Playing||
+         VehicleManager.Occupied||SubwaySystem.Riding) return;
       cool-=Time.deltaTime;
-      for(int i=0;i<defs.Length;i++) if(Input.GetKeyDown(KeyCode.Alpha1+i)) Switch(i);
+      // 1-4 select weapons, except on a subway platform where 1/2/3 pick
+      // the destination station (WebGL parity)
+      if(!SubwaySystem.OnPlatform)
+        for(int i=0;i<defs.Length;i++) if(Input.GetKeyDown(KeyCode.Alpha1+i)) Switch(i);
       if(Input.GetKeyDown(KeyCode.R)) StartReload();
       if(Input.GetKeyDown(KeyCode.G)) ThrowGrenade();
-      bool trigger=defs[cur].automatic?Input.GetMouseButton(0):Input.GetMouseButtonDown(0);
+      bool trigger=(defs[cur].automatic?Input.GetMouseButton(0):
+        Input.GetMouseButtonDown(0))||TouchFire;
       if(trigger&&cool<=0&&reloadT<=0) Fire();
       if(reloadT>0){ reloadT-=Time.deltaTime;
         viewRoot.localRotation=Quaternion.Euler(Mathf.Sin((1-reloadT/defs[cur].reloadTime)*Mathf.PI)*-38f,0,0);
@@ -91,8 +97,13 @@ namespace Stormpier {
     void Update(){ t-=Time.deltaTime; if(t<=0){ Explosion.At(transform.position,7f,95f,owner); Destroy(gameObject);} }
   }
   public static class Explosion {
-    public static void At(Vector3 pos,float radius,float dmg,string owner){
-      ImpactFX.Explosion(pos); SynthAudio.Boom();
+    // Tank cannon: deliberately bigger than a grenade (7 m / 95 dmg).
+    public static void BigAt(Vector3 pos,string owner){
+      ImpactFX.Explosion(pos,1.9f); SynthAudio.Cannon();
+      At(pos,13f,190f,owner,true); }
+    public static void At(Vector3 pos,float radius,float dmg,string owner,
+        bool fxDone=false){
+      if(!fxDone){ ImpactFX.Explosion(pos); SynthAudio.Boom(); }
       foreach(var c in Physics.OverlapSphere(pos,radius)){
         var hp=c.GetComponentInParent<Health>(); if(hp==null) continue;
         float d=Vector3.Distance(pos,c.transform.position);

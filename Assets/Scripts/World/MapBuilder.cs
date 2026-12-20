@@ -36,8 +36,9 @@ namespace Stormpier {
       leaf=ProceduralTextures.Flat(new Color(.16f,.34f,.15f));
       trunk=ProceduralTextures.Wood(new Color(.32f,.22f,.14f));
 
-      // ground zones: town slab, grass headland, pier, sea
-      Box("TownGround",new Vector3(0,-.5f,10),new Vector3(150,1,120),concrete);
+      // ground zones: town slab (segmented around the 4 subway stair
+      // pits), grass headland, pier, sea
+      TownGround();
       Box("Headland",new Vector3(-58,-.4f,-62),new Vector3(70,1.2f,55),grass);
       Box("Pier",new Vector3(28,-.3f,-58),new Vector3(16,.8f,52),wood);
       var sea=Box("Sea",new Vector3(0,-1.6f,-130),new Vector3(420,.5f,150),water);
@@ -83,7 +84,23 @@ namespace Stormpier {
       PickupSpots.AddRange(new[]{new Vector3(0,1,18),new Vector3(-42,7,-34),
         new Vector3(30,1,-34),new Vector3(28,1,-78),new Vector3(-62,1,-62),
         new Vector3(0,5.2f,-14),new Vector3(58,1,26),new Vector3(-20,1,40)});
+      ParityWorld.Build(root); // enterable building + subway stations
       BakeNavMesh();
+    }
+    // Town slab x[-75,75] z[-50,70] with rectangular holes at the subway
+    // stations (ParityWorld.Holes); built as z-strips, hole bands split in x.
+    static void TownGround(){
+      float[] zEdges={-50,-26,-10,40,56,70};
+      for(int i=0;i<zEdges.Length-1;i++){
+        float z0=zEdges[i],z1=zEdges[i+1];
+        bool holeBand=(z0==-26||z0==40);
+        if(!holeBand){ Box("TownGround",new Vector3(0,-.5f,(z0+z1)/2),
+          new Vector3(150,1,z1-z0),concrete); continue; }
+        foreach(var seg in new[]{new Vector2(-75,-56),new Vector2(-44,44),
+                                 new Vector2(56,75)})
+          Box("TownGround",new Vector3((seg.x+seg.y)/2,-.5f,(z0+z1)/2),
+            new Vector3(seg.y-seg.x,1,z1-z0),concrete);
+      }
     }
     static float Rand(float a,float b)=>(float)(a+rng.NextDouble()*(b-a));
     static GameObject Box(string n,Vector3 pos,Vector3 size,Material m,float yaw=0,Transform parent=null){

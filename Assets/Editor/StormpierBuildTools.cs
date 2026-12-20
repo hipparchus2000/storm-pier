@@ -44,8 +44,27 @@ namespace Stormpier.EditorTools {
       if(AssetDatabase.LoadAssetAtPath<Material>(path)==null)
         AssetDatabase.CreateAsset(m,path);
     }
+    // PC is the primary target; Android is secondary (no iOS). Player
+    // settings are applied from code so a fresh clone builds identically.
+    public static void ConfigurePlayerSettings(){
+      PlayerSettings.companyName="Stormpier";
+      PlayerSettings.productName="Stormpier";
+      PlayerSettings.bundleVersion="0.2.4";
+      PlayerSettings.defaultScreenWidth=1920;
+      PlayerSettings.defaultScreenHeight=1080;
+      PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
+      PlayerSettings.SetApplicationIdentifier(
+        BuildTargetGroup.Android,"com.stormpier.game");
+      PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;
+      PlayerSettings.Android.targetSdkVersion=AndroidSdkVersions.AndroidApiLevel33;
+      PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+      PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android,
+        ScriptingImplementation.IL2CPP);
+      PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
+    }
     [MenuItem("Stormpier/Build Windows 64 (Steam depot)")]
     public static void BuildWindows(){
+      ConfigurePlayerSettings();
       BuildEverything();
       Directory.CreateDirectory("Build/Windows64");
       var opts=new BuildPlayerOptions{
@@ -56,6 +75,21 @@ namespace Stormpier.EditorTools {
       var report=BuildPipeline.BuildPlayer(opts);
       Debug.Log("Stormpier build: "+report.summary.result+
         " ("+report.summary.totalSize/1048576+" MB) -> Build/Windows64/");
+    }
+    [MenuItem("Stormpier/Build Android APK (secondary target)")]
+    public static void BuildAndroid(){
+      ConfigurePlayerSettings();
+      BuildEverything();
+      Directory.CreateDirectory("Build/Android");
+      var opts=new BuildPlayerOptions{
+        scenes=new[]{"Assets/Scenes/Main.unity"},
+        locationPathName="Build/Android/Stormpier.apk",
+        target=BuildTarget.Android,
+        options=BuildOptions.None };
+      var report=BuildPipeline.BuildPlayer(opts);
+      Debug.Log("Stormpier Android build: "+report.summary.result+
+        " ("+report.summary.totalSize/1048576+" MB) -> Build/Android/"+
+        " (needs Android Build Support + SDK/NDK/OpenJDK via Unity Hub)");
     }
     [MenuItem("Stormpier/Quality Presets (laptop-first)")]
     public static void QualityPresets(){

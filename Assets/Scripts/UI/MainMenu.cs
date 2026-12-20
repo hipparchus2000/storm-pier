@@ -4,12 +4,21 @@ namespace Stormpier {
   // Code-built menu: mode select, quality scaling for modest laptops,
   // sensitivity/FOV/volume, pause + results. No prefab YAML to break.
   public class MainMenu : MonoBehaviour {
-    static MainMenu I; GameObject panel; Text title, info;
+    static MainMenu I; GameObject panel; Text title, info; bool titleShown=true;
     void Awake(){ I=this; Build(); }
-    public static void ShowPause(bool on){ if(I){ I.panel.SetActive(on);
+    void Update(){
+      // Title/intro music on first click or key (autoplay-safe, WebGL parity);
+      // Enter deploys into Waves from the title screen.
+      if(titleShown&&(Input.anyKeyDown||Input.GetMouseButtonDown(0)))
+        SynthAudio.PlayIntro();
+      if(titleShown&&panel.activeSelf&&
+         (Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)))
+        StartMode(GameMode.Waves);
+    }
+    public static void ShowPause(bool on){ if(I){ I.titleShown=false; I.panel.SetActive(on);
       if(on){ I.title.text="PAUSED"; I.info.text="Esc or Resume to continue"; } } }
     public static void ShowResults(bool won,int score,int kills,int deaths,int wave){
-      if(I){ I.panel.SetActive(true);
+      if(I){ I.titleShown=false; I.panel.SetActive(true);
         I.title.text=won?"VICTORY":"MISSION FAILED";
         I.info.text=$"Score {score} · Kills {kills} · Deaths {deaths}"+
           (wave>0?$" · Wave {wave}":""); } }
@@ -54,7 +63,7 @@ namespace Stormpier {
       var prt=panel.GetComponent<RectTransform>();
       prt.anchorMin=Vector2.zero; prt.anchorMax=Vector2.one; prt.sizeDelta=Vector2.zero;
       title=MakeText(panel.transform,"STORMPIER",84,new Vector2(0,330),new Color(1f,.78f,.3f));
-      info=MakeText(panel.transform,"Free-roam harbour shooter — WASD move · Mouse look · RMB aim · Shift sprint · Ctrl crouch · Q/E lean · G grenade",
+      info=MakeText(panel.transform,"Free-roam harbour shooter — WASD move · Mouse look · RMB aim · Shift sprint · C crouch · V vehicle · subway 1/2/3 · M mute · Enter = Deploy",
         24,new Vector2(0,255),Color.white);
       MakeButton(panel.transform,"▶  WAVES",new Vector2(0,150),
         ()=>StartMode(GameMode.Waves));
@@ -82,6 +91,7 @@ namespace Stormpier {
         20,new Vector2(0,-440),new Color(1,1,1,.65f));
     }
     void BuildRefreshQuality(string label){ info.text="Quality: "+label+" (applies immediately)"; }
-    void StartMode(GameMode m){ panel.SetActive(false); GameManager.Instance.StartMatch(m); }
+    void StartMode(GameMode m){ titleShown=false; panel.SetActive(false);
+      GameManager.Instance.StartMatch(m); }
   }
 }

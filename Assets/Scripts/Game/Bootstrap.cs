@@ -8,14 +8,25 @@ namespace Stormpier {
     public Color skyTop=new Color(.24f,.48f,.78f);
     public Color skyHorizon=new Color(.78f,.86f,.94f);
     void Awake(){
-      QualitySettings.SetQualityLevel(PlayerPrefs.GetInt("quality",1),true);
+      // PC first; Android defaults to Low quality for a safe frame rate.
+      int defQ=Application.platform==RuntimePlatform.Android?0:1;
+      QualitySettings.SetQualityLevel(PlayerPrefs.GetInt("quality",defQ),true);
+      if(Application.platform==RuntimePlatform.Android)
+        Screen.orientation=ScreenOrientation.LandscapeLeft;
       Application.targetFrameRate=0; // uncapped; Quality settings govern cost
       BuildEnvironment();
       MapBuilder.Build();
       BuildPlayer();
       gameObject.AddComponent<GameManager>();
+      gameObject.AddComponent<VehicleManager>();
+      gameObject.AddComponent<SubwaySystem>();
       gameObject.AddComponent<HUD>();
       gameObject.AddComponent<MainMenu>();
+      // uGUI buttons/sliders/touch need an EventSystem (was missing)
+      if(FindObjectOfType<UnityEngine.EventSystems.EventSystem>()==null){
+        var es=new GameObject("EventSystem");
+        es.AddComponent<UnityEngine.EventSystems.EventSystem>();
+        es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>(); }
       gameObject.AddComponent<SteamManager>();
       var gm=GetComponent<GameManager>();
       var pc=FindObjectOfType<PlayerController>();

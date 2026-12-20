@@ -9,6 +9,8 @@ namespace Stormpier {
     public bool Playing{get;private set;}
     public int Score{get;private set;} public int Kills{get;private set;}
     public int Deaths{get;private set;} public int Wave{get;private set;}
+    // WebGL parity: three respawns before game over (Deathmatch unlimited).
+    public int RespawnsLeft{get;private set;}=3;
     public float TimeLeft{get;private set;}
     public PlayerController player; public WeaponSystem weapons; public Health playerHealth;
     readonly List<EnemyAI> alive=new List<EnemyAI>();
@@ -17,6 +19,9 @@ namespace Stormpier {
     void Awake(){ Instance=this; }
     public void StartMatch(GameMode mode){
       Mode=mode; Score=0; Kills=0; Deaths=0; Wave=0; TimeLeft=600f;
+      RespawnsLeft=mode==GameMode.Deathmatch?-1:3;
+      SynthAudio.StopIntro(); SynthAudio.StartSting(); // Deploy sting
+      VehicleManager.ForceExit(); SubwaySystem.ResetRide();
       foreach(var e in FindObjectsOfType<EnemyAI>()) Destroy(e.gameObject);
       alive.Clear();
       RespawnPlayer(true);
@@ -28,6 +33,8 @@ namespace Stormpier {
       SpawnPickups(); HUD.Refresh();
     }
     void Update(){
+      if(Input.GetKeyDown(KeyCode.M)) // mute everything (WebGL parity)
+        HUD.Banner(SynthAudio.ToggleMute()?"SOUND OFF":"SOUND ON","M to toggle");
       if(!Playing) return;
       if(Mode==GameMode.Deathmatch){ TimeLeft-=Time.deltaTime;
         if(TimeLeft<=0) EndMatch(Kills>=fragLimit); }
@@ -73,17 +80,22 @@ namespace Stormpier {
     }
     IEnumerator Delayed(float t,System.Action a){ yield return new WaitForSeconds(t); a(); }
     public void OnPlayerDied(string attacker){
-      Deaths++; HUD.KillFeed(attacker+" ▸ You"); SynthAudio.Hurt();
-      HUD.Banner("YOU DIED",attacker+" got you — score "+Score+" · "+Kills+" kills");
-      if(Mode==GameMode.Waves){ Playing=false;
-        StartCoroutine(Delayed(3f,()=>EndMatch(false))); return; }
+      Deaths++; HUD.KillFeed(attacker+" ▸ You"); SynthAudio.PlayerDeathCry();
+      VehicleManager.ForceExit();
+      if(RespawnsLeft==0){ // three respawns used up: game over
+        HUD.Banner("YOU DIED",attacker+" got you — no respawns left · score "+Score);
+        Playing=false; StartCoroutine(Delayed(3f,()=>EndMatch(false))); return; }
+      if(RespawnsLeft>0) RespawnsLeft--;
+      HUD.Banner("YOU DIED",attacker+" got you — "+
+        (RespawnsLeft<0?"respawning":RespawnsLeft+" respawn(s) left after this"));
+      HUD.Refresh();
       StartCoroutine(Delayed(2.5f,()=>RespawnPlayer(false)));
     }
     void RespawnPlayer(bool fresh){
       Vector3 pos=MapBuilder.PlayerSpawns[Random.Range(0,MapBuilder.PlayerSpawns.Count)];
       var cc=player.GetComponent<CharacterController>(); cc.enabled=false;
       player.transform.position=pos; player.transform.rotation=Quaternion.Euler(0,180,0);
-      cc.enabled=true;
+      cc.enabled=true; player.SuppressInput=false; playerHealth.invulnerable=false;
       playerHealth.ResetHealth(); if(fresh) playerHealth.armour=25;
       HUD.Refresh();
     }

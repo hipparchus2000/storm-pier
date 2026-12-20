@@ -97,6 +97,7 @@ namespace Stormpier {
       }
     }
     void Die(){
+      SynthAudio.DeathCry(); // loud enemy death cry (WebGL parity)
       if(agent.isOnNavMesh) agent.isStopped=true;
       agent.enabled=false;
       foreach(var c in GetComponentsInChildren<Collider>()) c.enabled=false;
