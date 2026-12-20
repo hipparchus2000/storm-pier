@@ -4,9 +4,11 @@ Free-roaming FPS — pier, harbour town and castle headland.
 
 ## Play now (WebGL)
 
-Open `playable/storpier1.html` in a browser — single file, no install. Pointer lock: click to play, WASD move, mouse look, Shift sprint, Space jump, right-mouse aim (tap toggles, hold works), C crouch (toggle), Esc pause.
+Open `playable/stormpier3.html` in a browser — single file, no install. Pointer lock: click to play, WASD move, mouse look, Shift sprint, Space jump, right-mouse aim (tap toggles, hold works), C crouch (toggle), Esc pause.
 
-`playable/stormpier2.html` is the Gemini rounded-assets version: amazing graphics, lower FPS but still playable. The original `playable/index.html` is unchanged and faster.
+Stormpier 3 adds an efficiency pass over stormpier2 (capped device-pixel ratio, lazy shader noise, cheaper hash, no MSAA double-pay, detail-gated effects, throttled minimap) plus vehicles on every map: press **V** to enter/exit the car, tank (mouse turret, click cannon) and helicopter (Space up, C down — land before exiting). Each map also has a 4-station subway: press **V** at a station, then **1/2/3** to ride to one of the other three places.
+
+`playable/stormpier2.html` is the Gemini rounded-assets version: amazing graphics, lower FPS but still playable. `playable/stormpier1.html` is the original, unchanged and faster.
 
 ## Unity project (PC / Steam)
 
