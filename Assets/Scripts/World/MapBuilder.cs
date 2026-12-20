@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using Unity.AI.Navigation;
 namespace Stormpier {
   // Free-roam harbour town, ~170m across: pier + sea, warehouses, container
   // yard with crane, lighthouse, streets of houses, castle headland, cover

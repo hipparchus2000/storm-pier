@@ -14,7 +14,7 @@ namespace Stormpier {
     public VehicleKind kind; public string displayName;
     public Transform turret, barrelTip, rotor, glass, podL, podR;
     public Vector3 seatLocal; public float speed, yaw, pitch, cannonCool, gunCool;
-    public bool grounded=true; bool podFlip;
+    public bool grounded=true; public bool podFlip;
     public Vector3 SeatWorld => transform.TransformPoint(seatLocal);
   }
   public class VehicleManager : MonoBehaviour {
