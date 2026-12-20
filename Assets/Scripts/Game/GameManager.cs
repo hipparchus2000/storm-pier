@@ -15,7 +15,7 @@ namespace Stormpier {
     public PlayerController player; public WeaponSystem weapons; public Health playerHealth;
     readonly List<EnemyAI> alive=new List<EnemyAI>();
     public IReadOnlyList<EnemyAI> Alive=>alive;
-    int fragLimit=25;
+    int fragLimit=25; int spawnSeq;
     void Awake(){ Instance=this; }
     public void StartMatch(GameMode mode){
       Mode=mode; Score=0; Kills=0; Deaths=0; Wave=0; TimeLeft=600f;
@@ -23,7 +23,7 @@ namespace Stormpier {
       SynthAudio.StopIntro(); SynthAudio.StartSting(); // Deploy sting
       VehicleManager.ForceExit(); SubwaySystem.ResetRide();
       foreach(var e in FindObjectsOfType<EnemyAI>()) Destroy(e.gameObject);
-      alive.Clear();
+      alive.Clear(); spawnSeq=0;
       RespawnPlayer(true);
       Playing=true; Time.timeScale=1f;
       Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false;
@@ -58,12 +58,14 @@ namespace Stormpier {
     EnemyAI SpawnBot(EnemyKind? kind=null){
       var k=kind??(EnemyKind)Random.Range(0,4);
       var go=EnemyFactory.Build(k);
-      Vector3 pos=MapBuilder.EnemySpawns[Random.Range(0,MapBuilder.EnemySpawns.Count)];
+      // First bots deterministic down main road in player's opening view.
+      Vector3 pos=MapBuilder.EnemySpawns[spawnSeq<MapBuilder.EnemySpawns.Count?
+        spawnSeq++:Random.Range(0,MapBuilder.EnemySpawns.Count)];
       if(UnityEngine.AI.NavMesh.SamplePosition(pos,out var hit,8f,UnityEngine.AI.NavMesh.AllAreas))
         pos=hit.position;
       go.transform.position=pos+Vector3.up*.1f;
       if(player) go.transform.LookAt(new Vector3(player.transform.position.x,pos.y,player.transform.position.z));
-      var ai=go.GetComponent<EnemyAI>(); alive.Add(ai); return ai;
+      var ai=go.GetComponent<EnemyAI>(); ai.Alert(); alive.Add(ai); return ai;
     }
     public void OnEnemyKilled(EnemyAI ai,string attacker){
       alive.Remove(ai);

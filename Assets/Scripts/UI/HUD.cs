@@ -113,7 +113,7 @@ namespace Stormpier {
       pLab.rectTransform.sizeDelta=new Vector2(70,26);
       for(int i=0;i<24;i++){
         var b=MakeImage(root,new Color(1f,.22f,.15f),new Vector2(0,1),
-          new Vector2(140,-140),new Vector2(13,13));
+          new Vector2(140,-140),new Vector2(18,18));
         blips.Add(b); }
       for(int i=0;i<3;i++) vehicleBlips.Add(MakeImage(root,
         new Color(.2f,.9f,1f),new Vector2(0,1),new Vector2(140,-140),new Vector2(12,12)));
@@ -186,6 +186,9 @@ namespace Stormpier {
         if(i<gm.Alive.Count&&gm.Alive[i]!=null){
           Vector3 e=gm.Alive[i].transform.position;
           blips[i].enabled=true;
+          float pulse=16f+5f*Mathf.Sin(Time.time*6f+i);
+          blips[i].rectTransform.sizeDelta=new Vector2(pulse,pulse);
+          blips[i].color=new Color(1f,.15f,.1f);
           blips[i].rectTransform.anchoredPosition=new Vector2(
             140+Mathf.Clamp(e.x,-85,85)*1.2f,-140+Mathf.Clamp(e.z,-90,75)*1.2f);
         } else blips[i].enabled=false;

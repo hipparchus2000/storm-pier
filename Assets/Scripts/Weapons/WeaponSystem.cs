@@ -7,10 +7,17 @@ namespace Stormpier {
     public Light muzzleLight; public ParticleSystem muzzleFlash;
     WeaponDefinition[] defs; int[] ammo, reserve; int cur; float cool, reloadT, swayX, swayY, kick;
     GameObject[] viewModels; Vector3 basePos;
-    public string CurrentName=>defs[cur].displayName;
-    public int Ammo=>ammo[cur]; public int Reserve=>reserve[cur];
+    public string CurrentName{get{EnsureInit();return inited?defs[cur].displayName:"Carbine";}}
+    public int Ammo{get{EnsureInit();return inited?ammo[cur]:0;}}
+    public int Reserve{get{EnsureInit();return inited?reserve[cur]:0;}}
     public bool Reloading=>reloadT>0;
-    void Awake(){
+    bool inited;
+    // Bootstrap assigns player/viewRoot AFTER AddComponent (Awake already
+    // ran) — init lazily once refs exist, never dereference null viewRoot.
+    void Awake(){ EnsureInit(); }
+    public void EnsureInit(){
+      if(inited||viewRoot==null) return; inited=true;
+      if(player==null) player=GetComponent<PlayerController>();
       defs=WeaponDefinition.Defaults();
       ammo=new int[defs.Length]; reserve=new[]{180,36,40,252};
       for(int i=0;i<defs.Length;i++) ammo[i]=defs[i].magSize;
@@ -20,6 +27,7 @@ namespace Stormpier {
       basePos=viewRoot.localPosition;
     }
     void Update(){
+      EnsureInit(); if(!inited||player==null||viewRoot==null) return;
       if(GameManager.Instance==null||!GameManager.Instance.Playing||
          VehicleManager.Occupied||SubwaySystem.Riding) return;
       cool-=Time.deltaTime;
@@ -45,7 +53,7 @@ namespace Stormpier {
       viewRoot.localPosition=Vector3.Lerp(hip,adsPos,player.Ads?1f:0f);
       if(muzzleLight) muzzleLight.intensity=Mathf.Lerp(muzzleLight.intensity,0,Time.deltaTime*40f);
     }
-    void Switch(int i){ if(i==cur||reloadT>0) return; viewModels[cur].SetActive(false);
+    void Switch(int i){ EnsureInit(); if(!inited||i==cur||reloadT>0) return; viewModels[cur].SetActive(false);
       cur=i; viewModels[cur].SetActive(true); cool=.28f; SynthAudio.Click(); HUD.Refresh(); }
     void StartReload(){ if(reloadT>0||ammo[cur]>=defs[cur].magSize||reserve[cur]<=0) return;
       reloadT=defs[cur].reloadTime; SynthAudio.Reload(); HUD.Refresh(); }
@@ -90,7 +98,7 @@ namespace Stormpier {
       var rb=go.AddComponent<Rigidbody>(); rb.velocity=player.LookDir*17f+Vector3.up*4.5f;
       go.AddComponent<Grenade>().owner="You"; SynthAudio.Click();
     }
-    public void AddAmmo(int n){ for(int i=0;i<reserve.Length;i++) reserve[i]+=n; HUD.Refresh(); }
+    public void AddAmmo(int n){ EnsureInit(); if(!inited) return; for(int i=0;i<reserve.Length;i++) reserve[i]+=n; HUD.Refresh(); }
   }
   public class Grenade : MonoBehaviour {
     public string owner=""; float t=2.2f;

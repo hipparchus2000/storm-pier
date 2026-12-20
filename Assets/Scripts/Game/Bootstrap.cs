@@ -109,7 +109,7 @@ namespace Stormpier {
       pc.cameraHolder=holder; pc.cam=cam;
       var ws=player.AddComponent<WeaponSystem>();
       ws.player=pc; ws.viewRoot=viewRoot; ws.muzzle=muzzle;
-      ws.muzzleLight=mLight; ws.muzzleFlash=flash;
+      ws.muzzleLight=mLight; ws.muzzleFlash=flash; ws.EnsureInit();
     }
   }
   public class CloudDrift : MonoBehaviour {

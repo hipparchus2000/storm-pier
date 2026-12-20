@@ -11,7 +11,7 @@ namespace Stormpier {
     NavMeshAgent agent; Health health; Transform player; Health playerHealth;
     float fireT, strafeT, strafeDir=1, gait, burstLeft, burstPause;
     float sightRange=65f, preferred=16f, damage=8f, accuracy=.16f;
-    bool alerted;
+    bool alerted; TextMesh plate; Transform hpBar;
     public void Alert(){ alerted=true; }
     void Awake(){
       agent=GetComponent<NavMeshAgent>(); health=GetComponent<Health>();
@@ -26,6 +26,35 @@ namespace Stormpier {
       var p=GameObject.FindGameObjectWithTag("Player");
       if(p){ player=p.transform; playerHealth=p.GetComponent<Health>(); }
       fireT=Random.Range(.6f,1.8f);
+      BuildNameplate();
+    }
+    // Billboard nameplate + health bar: visible even when body blends in.
+    void BuildNameplate(){
+      var go=new GameObject("Nameplate"); go.transform.SetParent(transform,false);
+      go.transform.localPosition=new Vector3(0,3.25f,0);
+      plate=go.AddComponent<TextMesh>(); plate.text=displayName.ToUpper();
+      plate.fontSize=64; plate.characterSize=.055f; plate.anchor=TextAnchor.MiddleCenter;
+      plate.alignment=TextAlignment.Center; plate.color=new Color(1f,.25f,.18f);
+      var bg=GameObject.CreatePrimitive(PrimitiveType.Quad);
+      bg.name="HpBg"; bg.transform.SetParent(go.transform,false);
+      bg.transform.localPosition=new Vector3(0,-.42f,.01f);
+      bg.transform.localScale=new Vector3(1.15f,.16f,1f);
+      bg.GetComponent<Renderer>().material=new Material(Shader.Find("Sprites/Default")){color=new Color(0,0,0,.75f)};
+      Object.Destroy(bg.GetComponent<Collider>());
+      var fg=GameObject.CreatePrimitive(PrimitiveType.Quad);
+      fg.name="HpBar"; fg.transform.SetParent(go.transform,false);
+      fg.transform.localPosition=new Vector3(0,-.42f,0);
+      fg.transform.localScale=new Vector3(1.1f,.11f,1f);
+      fg.GetComponent<Renderer>().material=new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.2f,.15f)};
+      Object.Destroy(fg.GetComponent<Collider>()); hpBar=fg.transform;
+    }
+    void LateUpdate(){
+      if(plate==null) return;
+      var cam=Camera.main; if(cam) plate.transform.rotation=
+        Quaternion.LookRotation(plate.transform.position-cam.transform.position);
+      float f=health?Mathf.Clamp01(health.Current/health.max):1f;
+      if(hpBar){ hpBar.localScale=new Vector3(1.1f*f,.11f,1f);
+        hpBar.localPosition=new Vector3(-.55f*(1f-f),-.42f,0); }
     }
     void Update(){
       if(player==null||health.Dead||GameManager.Instance==null||!GameManager.Instance.Playing) return;

@@ -6,9 +6,9 @@ namespace Stormpier {
       if(mat==null){ mat=new Material(Shader.Find("Sprites/Default")); }
       var go=new GameObject("Tracer"); var lr=go.AddComponent<LineRenderer>();
       lr.material=mat; lr.startColor=lr.endColor=new Color(col.r,col.g,col.b,.9f);
-      lr.startWidth=.035f; lr.endWidth=.008f; lr.positionCount=2;
+      lr.startWidth=.085f; lr.endWidth=.025f; lr.positionCount=2;
       lr.SetPosition(0,a); lr.SetPosition(1,b);
-      Object.Destroy(go,.07f);
+      Object.Destroy(go,.14f);
     }
   }
   public static class ImpactFX {

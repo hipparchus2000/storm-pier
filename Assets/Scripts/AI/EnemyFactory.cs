@@ -12,13 +12,16 @@ namespace Stormpier {
       g.GetComponent<Renderer>().sharedMaterial=m; return g; }
     public static GameObject Build(EnemyKind kind){
       var root=new GameObject("Enemy_"+kind);
-      Color uniform = kind==EnemyKind.Heavy?new Color(.44f,.46f,.54f):
-                      kind==EnemyKind.Marksman?new Color(.46f,.60f,.68f):
-                      kind==EnemyKind.Rusher?new Color(.66f,.44f,.28f):new Color(.46f,.58f,.44f);
-      Material uni=Mat(uniform), vest=Mat(new Color(.32f,.36f,.34f)),
+      // Bright hostile colours: bots must read instantly against pier/road.
+      Color uniform = kind==EnemyKind.Heavy?new Color(.95f,.55f,.08f):
+                      kind==EnemyKind.Marksman?new Color(.95f,.85f,.10f):
+                      kind==EnemyKind.Rusher?new Color(1f,.18f,.12f):new Color(.95f,.30f,.10f);
+      Material uni=Mat(uniform), vest=Mat(new Color(1f,.12f,.10f)),
           skin=Mat(new Color(.72f,.52f,.38f)), dark=Mat(new Color(.08f,.09f,.10f)),
           accent=Mat(kind==EnemyKind.Heavy?new Color(1f,.65f,.15f):new Color(1f,.45f,.15f));
-      accent.EnableKeyword("_EMISSION"); accent.SetColor("_EmissionColor",accent.color*.8f);
+      accent.EnableKeyword("_EMISSION"); accent.SetColor("_EmissionColor",accent.color*1.6f);
+      uni.EnableKeyword("_EMISSION"); uni.SetColor("_EmissionColor",uniform*.45f);
+      vest.EnableKeyword("_EMISSION"); vest.SetColor("_EmissionColor",vest.color*.7f);
       float bulk=kind==EnemyKind.Heavy?1.35f:1f;
       var torso=Part(root.transform,"Torso",PrimitiveType.Cube,new Vector3(0,1.12f,0),
         new Vector3(.52f*bulk,.72f,.30f*bulk),uni);
@@ -68,12 +71,16 @@ namespace Stormpier {
       muzzle.range=7f; muzzle.intensity=0f;
       // Overhead marker + beam: bots must be findable across the map.
       var marker=Part(root.transform,"BotMarker",PrimitiveType.Cube,
-        new Vector3(0,2.45f,0),new Vector3(.34f,.34f,.34f),accent);
+        new Vector3(0,2.65f,0),new Vector3(.55f,.55f,.55f),accent);
       marker.transform.localRotation=Quaternion.Euler(45,45,0);
       Object.Destroy(marker.GetComponent<Collider>());
       var beam=Part(root.transform,"BotBeam",PrimitiveType.Cube,
-        new Vector3(0,3.6f,0),new Vector3(.07f,2.2f,.07f),accent);
+        new Vector3(0,4.6f,0),new Vector3(.14f,4.4f,.14f),accent);
       Object.Destroy(beam.GetComponent<Collider>());
+      root.transform.localScale=Vector3.one*1.18f; // readable at range
+      foreach(var r in root.GetComponentsInChildren<Renderer>()){
+        r.enabled=true; r.allowOcclusionWhenDynamic=false;
+        r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On; }
       var cc=root.AddComponent<CapsuleCollider>(); cc.center=new Vector3(0,.95f,0);
       cc.height=1.9f; cc.radius=.38f*bulk;
       var agent=root.AddComponent<NavMeshAgent>(); agent.radius=.42f; agent.height=1.9f;
