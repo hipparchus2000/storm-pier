@@ -15,7 +15,7 @@ namespace Stormpier {
       Color uniform = kind==EnemyKind.Heavy?new Color(.44f,.46f,.54f):
                       kind==EnemyKind.Marksman?new Color(.46f,.60f,.68f):
                       kind==EnemyKind.Rusher?new Color(.66f,.44f,.28f):new Color(.46f,.58f,.44f);
-      var uni=Mat(uniform), vest=Mat(new Color(.32f,.36f,.34f)),
+      Material uni=Mat(uniform), vest=Mat(new Color(.32f,.36f,.34f)),
           skin=Mat(new Color(.72f,.52f,.38f)), dark=Mat(new Color(.08f,.09f,.10f)),
           accent=Mat(kind==EnemyKind.Heavy?new Color(1f,.65f,.15f):new Color(1f,.45f,.15f));
       accent.EnableKeyword("_EMISSION"); accent.SetColor("_EmissionColor",accent.color*.8f);

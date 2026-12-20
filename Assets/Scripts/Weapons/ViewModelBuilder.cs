@@ -21,8 +21,8 @@ namespace Stormpier {
       g.GetComponent<Renderer>().sharedMaterial=m; return g; }
     public static GameObject Build(int kind){
       var root=new GameObject("ViewModel"+kind);
-      var dark=Mat(new Color(.10f,.11f,.13f)), steel=Mat(new Color(.32f,.34f,.38f),.85f,.6f);
-      var wood=Mat(new Color(.38f,.22f,.12f),0f,.35f), tan=Mat(new Color(.45f,.38f,.26f),.1f,.3f);
+      Material dark=Mat(new Color(.10f,.11f,.13f)), steel=Mat(new Color(.32f,.34f,.38f),.85f,.6f);
+      Material wood=Mat(new Color(.38f,.22f,.12f),0f,.35f), tan=Mat(new Color(.45f,.38f,.26f),.1f,.3f);
       var accent=Mat(new Color(.85f,.45f,.12f),.3f,.5f);
       Material body = kind==1?wood:(kind==3?tan:dark);
       float len = kind==2?1.05f:(kind==1?.8f:.72f);

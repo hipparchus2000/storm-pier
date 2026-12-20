@@ -14,7 +14,7 @@ namespace Stormpier {
       return ((h^(h>>16))&0xffff)/65535f; }
     static Color Shade(Color c,float f)=>new Color(c.r*f,c.g*f,c.b*f);
     public static Material Brick(Color baseCol)=>Mat(Make(256,(x,y)=>{
-      int row=y/32, off=(row%2)*32, mortar=(y%32<3)||((x+off)%64<3);
+      int row=y/32, off=(row%2)*32; bool mortar=(y%32<3)||((x+off)%64<3);
       float n=.82f+Noise(x/8,y/8,row)*.36f;
       return mortar?Shade(new Color(.72f,.68f,.62f),n):Shade(baseCol,n);}),.05f,.25f);
     public static Material Concrete(Color c)=>Mat(Make(256,(x,y)=>{
