@@ -138,13 +138,20 @@ if (-not $SkipTemplates) {
         $tmp = Join-Path $env:TEMP "stormpier-godot-$Version"
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         $tpz = Join-Path $tmp $tpzName
-        Write-Host "Downloading $url"
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $url -OutFile $tpz -UseBasicParsing
+        if ((Test-Path $tpz) -and ((Get-Item $tpz).Length -gt 0)) {
+            Write-Host "Reusing already-downloaded $tpzName (idempotent resume)."
+        } else {
+            Write-Host "Downloading $url"
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri $url -OutFile $tpz -UseBasicParsing
+        }
         $extract = Join-Path $tmp 'extracted'
         if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
-        # .tpz is a zip containing a templates\ folder
-        Expand-Archive -Path $tpz -DestinationPath $extract -Force
+        # .tpz is a zip containing a templates\ folder, but Expand-Archive
+        # only accepts the .zip extension, so copy it to a .zip name first.
+        $zip = [IO.Path]::ChangeExtension($tpz, '.zip')
+        Copy-Item $tpz $zip -Force
+        Expand-Archive -Path $zip -DestinationPath $extract -Force
         $src = Join-Path $extract 'templates'
         if (-not (Test-Path $src)) { $src = $extract }
         New-Item -ItemType Directory -Force -Path $templateDir | Out-Null
