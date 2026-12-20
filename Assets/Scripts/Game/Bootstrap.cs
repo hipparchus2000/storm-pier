@@ -74,7 +74,8 @@ namespace Stormpier {
     }
     void BuildPlayer(){
       var player=new GameObject("Player"); player.tag="Player";
-      player.transform.position=new Vector3(0,1.2f,48);
+      player.transform.position=new Vector3(0,1.2f,18);
+      player.transform.rotation=Quaternion.Euler(0,-90,0); // west along main road, clear view
       var cc=player.AddComponent<CharacterController>();
       cc.height=1.8f; cc.radius=.36f; cc.center=new Vector3(0,.9f,0);
       cc.slopeLimit=52f; cc.stepOffset=.45f;
@@ -94,6 +95,7 @@ namespace Stormpier {
       muzzle.SetParent(viewRoot,false); muzzle.localPosition=new Vector3(0,.02f,-1.05f);
       var flash=new GameObject("MuzzleFlash").AddComponent<ParticleSystem>();
       flash.transform.SetParent(muzzle,false);
+      flash.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
       var fm=flash.main; fm.duration=.05f; fm.loop=false; fm.startLifetime=.06f;
       fm.startSpeed=2.2f; fm.startSize=.16f; fm.startColor=new Color(1f,.72f,.25f);
       var fe=flash.emission; fe.rateOverTime=0;

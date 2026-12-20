@@ -10,13 +10,14 @@ namespace Stormpier {
   public static class MapBuilder {
     public static List<Vector3> EnemySpawns=new List<Vector3>();
     public static List<Vector3> PlayerSpawns=new List<Vector3>();
+    public static List<float> PlayerSpawnYaws=new List<float>();
     public static List<Vector3> PickupSpots=new List<Vector3>();
     static Transform root; static System.Random rng;
     static Material brickRed,brickPale,concrete,asphalt,wood,metalBlue,metalRust,
       grass,roofSlate,roofRed,water,white,black,glass,crateMat,barrelMat,leaf,trunk;
     public static void Build(int seed=7){
       rng=new System.Random(seed);
-      EnemySpawns.Clear(); PlayerSpawns.Clear(); PickupSpots.Clear();
+      EnemySpawns.Clear(); PlayerSpawns.Clear(); PlayerSpawnYaws.Clear(); PickupSpots.Clear();
       root=new GameObject("Map").transform;
       brickRed=ProceduralTextures.Brick(new Color(.52f,.27f,.20f));
       brickPale=ProceduralTextures.Brick(new Color(.68f,.58f,.45f));
@@ -78,15 +79,50 @@ namespace Stormpier {
       Fence(new Vector3(0,0,58),150,0); Fence(new Vector3(-74,0,0),120,90);
       Fence(new Vector3(74,0,0),120,90); Fence(new Vector3(0,0,-34),60,0);
 
-      PlayerSpawns.AddRange(new[]{new Vector3(0,1,48),new Vector3(-58,1,44),
-        new Vector3(58,1,44),new Vector3(28,1,-70),new Vector3(-58,1,-52)});
-      for(int i=0;i<16;i++)
-        EnemySpawns.Add(new Vector3(Rand(-62,62),1,Rand(-56,40)));
+      // Curated clear spawns on roads/plaza (never facing a house wall):
+      // main road west/east, harbour road south, pier approach south.
+      PlayerSpawns.AddRange(new[]{new Vector3(0,1,18),new Vector3(-44,1,18),
+        new Vector3(44,1,18),new Vector3(38,1,6),new Vector3(28,1,-30)});
+      PlayerSpawnYaws.AddRange(new[]{-90f,90f,-90f,180f,180f});
+      // Bots on streets/yard/pier approach, in sight lines, not inside
+      // houses/containers. First entries are down the main road from spawn.
+      EnemySpawns.AddRange(new[]{
+        new Vector3(-28,1,18),new Vector3(-46,1,15),new Vector3(30,1,18),
+        new Vector3(52,1,21),new Vector3(-6,1,-2),new Vector3(38,1,-16),
+        new Vector3(24,1,-28),new Vector3(-34,1,-20),new Vector3(-58,1,18),
+        new Vector3(62,1,18),new Vector3(0,1,44),new Vector3(-20,1,44),
+        new Vector3(20,1,44),new Vector3(28,1,-46),new Vector3(-48,1,-44),
+        new Vector3(58,1,8)});
+      SpawnPlaza(); DistrictPylons();
       PickupSpots.AddRange(new[]{new Vector3(0,1,18),new Vector3(-42,7,-34),
         new Vector3(30,1,-34),new Vector3(28,1,-78),new Vector3(-62,1,-62),
         new Vector3(0,5.2f,-14),new Vector3(58,1,26),new Vector3(-20,1,40)});
       ParityWorld.Build(root); // enterable building + subway stations
       BakeNavMesh();
+    }
+    static void SpawnPlaza(){
+      var pad=Box("SpawnPlaza",new Vector3(0,.06f,18),new Vector3(16,.08f,12),
+        ProceduralTextures.Flat(new Color(.16f,.42f,.48f)));
+      pad.GetComponent<Collider>().enabled=false;
+      for(int i=-3;i<=3;i++){ var stripe=Box("Crosswalk",
+        new Vector3(i*2f,.11f,18),new Vector3(1f,.03f,8f),white);
+        stripe.GetComponent<Collider>().enabled=false; }
+    }
+    static void DistrictPylons(){
+      // Tall coloured landmarks so districts read at a glance / on approach.
+      var spots=new[]{new Vector3(-42,0,-18),new Vector3(30,0,-18),
+        new Vector3(28,0,-34),new Vector3(-58,0,-48),new Vector3(58,0,14)};
+      var cols=new[]{new Color(.95f,.55f,.1f),new Color(.2f,.75f,.35f),
+        new Color(.9f,.2f,.2f),new Color(.65f,.4f,.9f),new Color(.15f,.65f,.9f)};
+      for(int i=0;i<spots.Length;i++){
+        var m=ProceduralTextures.Flat(cols[i],0,.85f);
+        Cyl("DistrictPylon",spots[i]+Vector3.up*6f,.35f,12f,m);
+        var orb=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        orb.name="DistrictOrb"; orb.transform.SetParent(root,false);
+        orb.transform.position=spots[i]+Vector3.up*12.6f;
+        orb.transform.localScale=Vector3.one*1.6f;
+        orb.GetComponent<Renderer>().sharedMaterial=m;
+        Object.Destroy(orb.GetComponent<Collider>()); }
     }
     // Town slab x[-75,75] z[-50,70] with rectangular holes at the subway
     // stations (ParityWorld.Holes); built as z-strips, hole bands split in x.

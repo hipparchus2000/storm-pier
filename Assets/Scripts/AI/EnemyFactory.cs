@@ -66,6 +66,14 @@ namespace Stormpier {
       var muzzle=new GameObject("MuzzleLight").AddComponent<Light>();
       muzzle.transform.SetParent(tip,false); muzzle.color=new Color(1f,.65f,.3f);
       muzzle.range=7f; muzzle.intensity=0f;
+      // Overhead marker + beam: bots must be findable across the map.
+      var marker=Part(root.transform,"BotMarker",PrimitiveType.Cube,
+        new Vector3(0,2.45f,0),new Vector3(.34f,.34f,.34f),accent);
+      marker.transform.localRotation=Quaternion.Euler(45,45,0);
+      Object.Destroy(marker.GetComponent<Collider>());
+      var beam=Part(root.transform,"BotBeam",PrimitiveType.Cube,
+        new Vector3(0,3.6f,0),new Vector3(.07f,2.2f,.07f),accent);
+      Object.Destroy(beam.GetComponent<Collider>());
       var cc=root.AddComponent<CapsuleCollider>(); cc.center=new Vector3(0,.95f,0);
       cc.height=1.9f; cc.radius=.38f*bulk;
       var agent=root.AddComponent<NavMeshAgent>(); agent.radius=.42f; agent.height=1.9f;

@@ -11,7 +11,7 @@ namespace Stormpier {
     Image hpFill, hitmarker, vignette, dmgDir;
     readonly System.Collections.Generic.List<Image> vehicleFrame=
       new System.Collections.Generic.List<Image>();
-    RectTransform minimap; readonly List<Image> blips=new List<Image>();
+    RectTransform minimap; readonly List<Image> blips=new List<Image>(); Image playerBlip;
     float bannerT, hitT, dmgT;
     readonly Queue<string> feed=new Queue<string>();
     public static void Refresh(){ if(I) I.RefreshNow(); }
@@ -38,12 +38,14 @@ namespace Stormpier {
       t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
       t.color=Color.white; var sh=go.AddComponent<Shadow>();
       sh.effectColor=new Color(0,0,0,.85f); sh.effectDistance=new Vector2(2,-2);
-      var rt=t.rectTransform; rt.anchorMin=rt.anchorMax=anchor; rt.anchoredPosition=pos;
+      var rt=t.rectTransform; rt.anchorMin=rt.anchorMax=anchor;
+      rt.pivot=new Vector2(anchor.x,anchor.y>=1f?1f:.5f); rt.anchoredPosition=pos;
       rt.sizeDelta=new Vector2(560,64); return t; }
-    Image MakeImage(Transform p,Color c,Vector2 anchor,Vector2 pos,Vector2 size){
+    Image MakeImage(Transform p,Color c,Vector2 anchor,Vector2 pos,Vector2 size,Vector2? pivot=null){
       var go=new GameObject("Img"); go.transform.SetParent(p,false);
       var im=go.AddComponent<Image>(); im.color=c;
       var rt=im.rectTransform; rt.anchorMin=rt.anchorMax=anchor;
+      if(pivot.HasValue) rt.pivot=pivot.Value;
       rt.anchoredPosition=pos; rt.sizeDelta=size; return im; }
     void Build(){
       var canvas=new GameObject("HUDCanvas").AddComponent<Canvas>();
@@ -61,20 +63,20 @@ namespace Stormpier {
       hitmarker.color=new Color(1,1,1,0);
       vignette=MakeImage(root,new Color(.7f,0,0,0),new Vector2(.5f,.5f),Vector2.zero,new Vector2(4000,2400));
       dmgDir=MakeImage(root,new Color(1f,.25f,.2f,0),new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(120,26));
-      hpText=MakeText(root,"100",54,new Vector2(0,0),new Vector2(150,92));
-      MakeImage(root,new Color(0,0,0,.55f),new Vector2(0,0),new Vector2(170,42),new Vector2(280,16));
-      hpFill=MakeImage(root,new Color(.25f,.9f,.4f),new Vector2(0,0),new Vector2(170,42),new Vector2(280,16));
-      weaponText=MakeText(root,"Carbine",26,new Vector2(1,0),new Vector2(-190,118),TextAnchor.MiddleRight);
-      ammoText=MakeText(root,"32 / 180",52,new Vector2(1,0),new Vector2(-190,70),TextAnchor.MiddleRight);
+      hpText=MakeText(root,"100",54,new Vector2(0,0),new Vector2(48,92));
+      MakeImage(root,new Color(0,0,0,.55f),new Vector2(0,0),new Vector2(48,42),new Vector2(280,16),new Vector2(0,.5f));
+      hpFill=MakeImage(root,new Color(.25f,.9f,.4f),new Vector2(0,0),new Vector2(48,42),new Vector2(280,16),new Vector2(0,.5f));
+      weaponText=MakeText(root,"Carbine",26,new Vector2(1,0),new Vector2(-48,118),TextAnchor.MiddleRight);
+      ammoText=MakeText(root,"32 / 180",52,new Vector2(1,0),new Vector2(-48,70),TextAnchor.MiddleRight);
       scoreText=MakeText(root,"",26,new Vector2(.5f,1),new Vector2(0,-44),TextAnchor.MiddleCenter);
       compassText=MakeText(root,"N",24,new Vector2(.5f,1),new Vector2(0,-86),TextAnchor.MiddleCenter);
       bannerText=MakeText(root,"",58,new Vector2(.5f,.72f),Vector2.zero,TextAnchor.MiddleCenter);
       bannerText.color=new Color(1f,.78f,.3f);
       subText=MakeText(root,"",28,new Vector2(.5f,.72f),new Vector2(0,-58),TextAnchor.MiddleCenter);
-      feedText=MakeText(root,"",22,new Vector2(1,1),new Vector2(-320,-150),TextAnchor.UpperRight);
+      feedText=MakeText(root,"",22,new Vector2(1,1),new Vector2(-48,-48),TextAnchor.UpperRight);
       // respawn pips (three respawns before game over), context prompt,
       // vehicle readout + heli frame
-      pipsText=MakeText(root,"",34,new Vector2(0,0),new Vector2(150,140));
+      pipsText=MakeText(root,"",34,new Vector2(0,0),new Vector2(48,140));
       pipsText.color=new Color(1f,.78f,.3f);
       promptText=MakeText(root,"",27,new Vector2(.5f,.30f),Vector2.zero,TextAnchor.MiddleCenter);
       vehicleText=MakeText(root,"",28,new Vector2(.5f,0),new Vector2(0,54),TextAnchor.MiddleCenter);
@@ -86,14 +88,35 @@ namespace Stormpier {
       vehicleFrame.Add(MakeImage(root,fc,new Vector2(.5f,.5f),new Vector2(450,0),new Vector2(4,664)));
       foreach(var im in vehicleFrame) im.enabled=false;
       if(Input.touchSupported) BuildTouchButtons(root);
-      // minimap frame + blips
-      var frame=MakeImage(root,new Color(.04f,.10f,.14f,.78f),new Vector2(0,1),
-        new Vector2(118,-118),new Vector2(210,210));
+      // minimap: absolute north-up map with readable features, not empty box.
+      // world x[-85,85] z[-95,75] -> 224px at 1.2px/m, centre (140,-140)
+      var frame=MakeImage(root,new Color(.10f,.16f,.12f,.88f),new Vector2(0,1),
+        new Vector2(140,-140),new Vector2(224,224));
       minimap=frame.rectTransform;
+      System.Action<float,float,float,float,Color> feat=(x,z,w,d,c)=>
+        MakeImage(root,c,new Vector2(0,1),new Vector2(140+x*1.2f,-140+z*1.2f),
+          new Vector2(w*1.2f,d*1.2f));
+      feat(0,-105,170,45,new Color(.12f,.35f,.55f,.95f));      // sea
+      feat(28,-58,16,52,new Color(.55f,.38f,.2f,.95f));        // pier
+      feat(0,18,150,9,new Color(.25f,.25f,.28f,.95f));         // main road
+      feat(-6,-8,9,80,new Color(.25f,.25f,.28f,.95f));
+      feat(38,-20,9,60,new Color(.25f,.25f,.28f,.95f));
+      feat(0,34,130,14,new Color(.62f,.42f,.3f,.9f));          // house rows
+      feat(0,2,130,14,new Color(.62f,.42f,.3f,.9f));
+      feat(-28,-36,48,16,new Color(.2f,.4f,.65f,.9f));         // warehouses
+      feat(30,-34,36,26,new Color(.75f,.5f,.15f,.9f));         // containers
+      feat(-62,-68,24,20,new Color(.55f,.55f,.58f,.95f));      // castle
+      feat(0,18,16,12,new Color(.16f,.42f,.48f,.95f));         // spawn plaza
+      var nLab=MakeText(root,"N",22,new Vector2(0,1),new Vector2(140,-18),TextAnchor.MiddleCenter);
+      nLab.rectTransform.sizeDelta=new Vector2(40,30);
+      var pLab=MakeText(root,"PIER",18,new Vector2(0,1),new Vector2(174,-226),TextAnchor.MiddleCenter);
+      pLab.rectTransform.sizeDelta=new Vector2(70,26);
       for(int i=0;i<24;i++){
-        var b=MakeImage(root,Color.red,new Vector2(0,1),new Vector2(118,-118),new Vector2(9,9));
+        var b=MakeImage(root,new Color(1f,.22f,.15f),new Vector2(0,1),
+          new Vector2(140,-140),new Vector2(13,13));
         blips.Add(b); }
-      MakeImage(root,Color.white,new Vector2(0,1),new Vector2(118,-118),new Vector2(11,11));
+      playerBlip=MakeImage(root,Color.white,new Vector2(0,1),
+        new Vector2(140,-140),new Vector2(15,15));
     }
     // Android-ready touch buttons (secondary; PC mouse/keyboard primary).
     void BuildTouchButtons(Transform root){
@@ -146,14 +169,18 @@ namespace Stormpier {
       float yaw=gm.player.transform.eulerAngles.y;
       string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
       compassText.text=dirs[Mathf.RoundToInt(((yaw%360)+360)%360/45f)%8]+"  "+Mathf.RoundToInt(yaw)+"°";
-      // minimap: world 170m -> 210px, north up, player centred-ish (clamped)
+      // minimap absolute: same transform as the drawn features above
       Vector3 pp=gm.player.transform.position;
+      playerBlip.rectTransform.anchoredPosition=
+        new Vector2(140+Mathf.Clamp(pp.x,-85,85)*1.2f,-140+Mathf.Clamp(pp.z,-90,75)*1.2f);
+      playerBlip.rectTransform.localRotation=
+        Quaternion.Euler(0,0,-gm.player.transform.eulerAngles.y);
       for(int i=0;i<blips.Count;i++){
         if(i<gm.Alive.Count&&gm.Alive[i]!=null){
           Vector3 e=gm.Alive[i].transform.position;
-          float dx=Mathf.Clamp((e.x-pp.x)*1.15f,-98,98), dz=Mathf.Clamp((e.z-pp.z)*1.15f,-98,98);
           blips[i].enabled=true;
-          blips[i].rectTransform.anchoredPosition=new Vector2(118+dx,-118+dz);
+          blips[i].rectTransform.anchoredPosition=new Vector2(
+            140+Mathf.Clamp(e.x,-85,85)*1.2f,-140+Mathf.Clamp(e.z,-90,75)*1.2f);
         } else blips[i].enabled=false;
       }
       if(Time.frameCount%20==0) RefreshNow();

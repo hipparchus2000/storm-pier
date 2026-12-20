@@ -31,6 +31,7 @@ namespace Stormpier {
       var go=new GameObject("FX"); go.transform.position=pos;
       go.transform.rotation=Quaternion.LookRotation(dir==Vector3.zero?Vector3.up:dir);
       var ps=go.AddComponent<ParticleSystem>();
+      ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
       var main=ps.main; main.duration=.12f; main.loop=false; main.startLifetime=life;
       main.startSpeed=speed; main.startSize=size; main.startColor=col;
       main.gravityModifier=.7f; main.simulationSpace=ParticleSystemSimulationSpace.World;

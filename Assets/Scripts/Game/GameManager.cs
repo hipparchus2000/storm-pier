@@ -62,6 +62,7 @@ namespace Stormpier {
       if(UnityEngine.AI.NavMesh.SamplePosition(pos,out var hit,8f,UnityEngine.AI.NavMesh.AllAreas))
         pos=hit.position;
       go.transform.position=pos+Vector3.up*.1f;
+      if(player) go.transform.LookAt(new Vector3(player.transform.position.x,pos.y,player.transform.position.z));
       var ai=go.GetComponent<EnemyAI>(); alive.Add(ai); return ai;
     }
     public void OnEnemyKilled(EnemyAI ai,string attacker){
@@ -92,9 +93,11 @@ namespace Stormpier {
       StartCoroutine(Delayed(2.5f,()=>RespawnPlayer(false)));
     }
     void RespawnPlayer(bool fresh){
-      Vector3 pos=MapBuilder.PlayerSpawns[Random.Range(0,MapBuilder.PlayerSpawns.Count)];
+      int si=fresh?0:Random.Range(0,MapBuilder.PlayerSpawns.Count);
+      Vector3 pos=MapBuilder.PlayerSpawns[si];
+      float yaw=si<MapBuilder.PlayerSpawnYaws.Count?MapBuilder.PlayerSpawnYaws[si]:180f;
       var cc=player.GetComponent<CharacterController>(); cc.enabled=false;
-      player.transform.position=pos; player.transform.rotation=Quaternion.Euler(0,180,0);
+      player.transform.position=pos; player.transform.rotation=Quaternion.Euler(0,yaw,0);
       cc.enabled=true; player.SuppressInput=false; playerHealth.invulnerable=false;
       playerHealth.ResetHealth(); if(fresh) playerHealth.armour=25;
       HUD.Refresh();
