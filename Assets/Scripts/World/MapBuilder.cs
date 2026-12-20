@@ -81,8 +81,11 @@ namespace Stormpier {
 
       // Curated clear spawns on roads/plaza (never facing a house wall):
       // main road west/east, harbour road south, pier approach south.
-      PlayerSpawns.AddRange(new[]{new Vector3(0,1,18),new Vector3(-44,1,18),
-        new Vector3(44,1,18),new Vector3(38,1,6),new Vector3(28,1,-30)});
+      // y=.15 = feet just above ground (cc capsule bottom is at origin).
+      // All verified clear of houses/containers/vehicles; old (38,6) was
+      // inside a house wall and (28,-30) could land in a container.
+      PlayerSpawns.AddRange(new[]{new Vector3(0,.15f,18),new Vector3(-44,.15f,18),
+        new Vector3(44,.15f,18),new Vector3(-6,.15f,-8),new Vector3(38,.15f,-8)});
       PlayerSpawnYaws.AddRange(new[]{-90f,90f,-90f,180f,180f});
       // Bots on streets/yard/pier approach, in sight lines, not inside
       // houses/containers. First entries are down the main road from spawn.

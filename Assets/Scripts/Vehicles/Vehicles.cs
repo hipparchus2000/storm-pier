@@ -188,12 +188,22 @@ namespace Stormpier {
       return best; }
     void FireCannon(GameManager gm,Vehicle v){
       v.cannonCool=1.6f; SynthAudio.Cannon(); CameraShake.Add(.7f);
-      Vector3 from=v.barrelTip.position;
       Vector3 dir=v.barrelTip.forward;
+      // Spawn clear of the barrel: tip sat inside the barrel capsule
+      // collider, so the round visibly blew up in the barrel.
+      Vector3 from=v.barrelTip.position+dir*1.4f;
       Vector3 end=from+dir*160f;
-      if(Physics.Raycast(from,dir,out RaycastHit h,160f,~0,
-          QueryTriggerInteraction.Ignore)) end=h.point;
+      // RaycastAll skipping own vehicle/player and point-blank hits
+      RaycastHit best=default; bool found=false;
+      foreach(var h in Physics.RaycastAll(from,dir,160f,~0,
+          QueryTriggerInteraction.Ignore)){
+        if(h.distance<2.5f) continue;
+        if(h.transform.IsChildOf(v.transform)||
+           h.transform.IsChildOf(gm.player.transform)) continue;
+        if(!found||h.distance<best.distance){ best=h; found=true; } }
+      if(found) end=best.point;
       TracerFX.Spawn(from,end,new Color(1f,.6f,.2f));
+      ImpactFX.Explosion(from,.55f); // muzzle blast, not the impact
       Explosion.BigAt(end,"You"); // bigger than a grenade, WebGL parity
     }
     void FireMinigun(GameManager gm,Vehicle v){
@@ -257,6 +267,7 @@ namespace Stormpier {
       var barrel=ParityWorld.Cyl(barrelPivot,"Barrel",new Vector3(0,0,2.1f),
         .11f,4.2f,M(new Color(.2f,.22f,.2f),.6f,.6f));
       barrel.transform.localRotation=Quaternion.Euler(90,0,0);
+      barrel.GetComponent<Collider>().enabled=false; // never block own shell
       var tip=new GameObject("BarrelTip").transform;
       tip.SetParent(barrelPivot,false); tip.localPosition=new Vector3(0,0,4.3f);
       var v=g.AddComponent<Vehicle>(); v.kind=VehicleKind.Tank;

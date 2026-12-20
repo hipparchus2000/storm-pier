@@ -99,7 +99,12 @@ namespace Stormpier {
       Vector3 pos=MapBuilder.PlayerSpawns[si];
       float yaw=si<MapBuilder.PlayerSpawnYaws.Count?MapBuilder.PlayerSpawnYaws[si]:180f;
       var cc=player.GetComponent<CharacterController>(); cc.enabled=false;
+      // never spawn inside geometry: lift/nudge until capsule is clear
+      for(int k=0;k<8&&Physics.CheckCapsule(pos+Vector3.up*.45f,
+          pos+Vector3.up*1.45f,.34f,~0,QueryTriggerInteraction.Ignore);k++)
+        pos+=Quaternion.Euler(0,yaw,0)*Vector3.back*1.2f+Vector3.up*.05f;
       player.transform.position=pos; player.transform.rotation=Quaternion.Euler(0,yaw,0);
+      player.SetPitch(0); // death/vehicle pitch must not carry into spawn view
       cc.enabled=true; player.SuppressInput=false; playerHealth.invulnerable=false;
       playerHealth.ResetHealth(); if(fresh) playerHealth.armour=25;
       HUD.Refresh();

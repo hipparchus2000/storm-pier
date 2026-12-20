@@ -37,21 +37,23 @@ namespace Stormpier {
     }
     void BuildEnvironment(){
       RenderSettings.fog=true; RenderSettings.fogMode=FogMode.ExponentialSquared;
-      RenderSettings.fogColor=skyHorizon; RenderSettings.fogDensity=.0038f;
+      RenderSettings.fogColor=skyHorizon; RenderSettings.fogDensity=.0026f;
       RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
-      RenderSettings.ambientSkyColor=new Color(.55f,.65f,.82f);
-      RenderSettings.ambientEquatorColor=new Color(.45f,.48f,.50f);
-      RenderSettings.ambientGroundColor=new Color(.30f,.28f,.24f);
+      RenderSettings.ambientSkyColor=new Color(.78f,.86f,1.0f);
+      RenderSettings.ambientEquatorColor=new Color(.66f,.68f,.70f);
+      RenderSettings.ambientGroundColor=new Color(.48f,.45f,.40f);
+      RenderSettings.ambientIntensity=1.35f;
+      RenderSettings.reflectionIntensity=1.1f;
       var sky=new Material(Shader.Find("Skybox/Procedural"));
       sky.SetColor("_SkyTint",skyTop); sky.SetColor("_GroundColor",new Color(.32f,.36f,.40f));
       sky.SetFloat("_AtmosphereThickness",1.15f); sky.SetFloat("_Exposure",1.25f);
       RenderSettings.skybox=sky;
       var sun=new GameObject("Sun").AddComponent<Light>();
-      sun.type=LightType.Directional; sun.intensity=1.25f;
+      sun.type=LightType.Directional; sun.intensity=1.5f;
       sun.color=new Color(1f,.94f,.82f);
       sun.transform.rotation=Quaternion.Euler(sunAngle,-38f,0);
       sun.shadows=QualitySettings.GetQualityLevel()>=1?LightShadows.Soft:LightShadows.None;
-      sun.shadowStrength=.82f;
+      sun.shadowStrength=.55f; // softer: shaded sides stay readable
       // drifting clouds (flat shaded puffs) + distant headlands
       var cloudMat=ProceduralTextures.Flat(new Color(1,1,1),0,.1f);
       for(int i=0;i<26;i++){
@@ -74,11 +76,11 @@ namespace Stormpier {
     }
     void BuildPlayer(){
       var player=new GameObject("Player"); player.tag="Player";
-      player.transform.position=new Vector3(0,1.2f,18);
+      player.transform.position=new Vector3(0,.15f,18); // feet on plaza, not dropped in
       player.transform.rotation=Quaternion.Euler(0,-90,0); // west along main road, clear view
       var cc=player.AddComponent<CharacterController>();
       cc.height=1.8f; cc.radius=.36f; cc.center=new Vector3(0,.9f,0);
-      cc.slopeLimit=52f; cc.stepOffset=.45f;
+      cc.slopeLimit=62f; cc.stepOffset=.58f; cc.skinWidth=.04f;
       player.AddComponent<Health>();
       var holder=new GameObject("CameraHolder").transform;
       holder.SetParent(player.transform,false); holder.localPosition=new Vector3(0,1.62f,0);

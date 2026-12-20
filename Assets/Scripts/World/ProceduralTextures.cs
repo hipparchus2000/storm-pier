@@ -43,9 +43,9 @@ namespace Stormpier {
       return Shade(new Color(.06f,.28f,.42f),w);}),.1f,.92f);
     static Material Mat(Texture2D t,float metallic,float smooth){
       var m=new Material(Shader.Find("Standard")); m.mainTexture=t;
-      m.SetFloat("_Metallic",metallic); m.SetFloat("_Glossiness",smooth); return m; }
+      m.SetFloat("_Metallic",Mathf.Min(metallic,.25f)); m.SetFloat("_Glossiness",smooth); return m; }
     public static Material Flat(Color c,float metallic=0f,float smooth=.3f){
       var m=new Material(Shader.Find("Standard")); m.color=c;
-      m.SetFloat("_Metallic",metallic); m.SetFloat("_Glossiness",smooth); return m; }
+      m.SetFloat("_Metallic",Mathf.Min(metallic,.3f)); m.SetFloat("_Glossiness",smooth); return m; }
   }
 }

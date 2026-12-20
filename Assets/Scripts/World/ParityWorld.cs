@@ -70,6 +70,22 @@ namespace Stormpier {
       g.transform.localRotation=Quaternion.LookRotation((b-a).normalized);
       for(int i=0;i<=3;i++){ Vector3 q=Vector3.Lerp(a,b,i/3f);
         Box(p,"Baluster",q-Vector3.up*.45f,new Vector3(.05f,.9f,.05f),black); } }
+    // Invisible smooth ramp over visual steps: CharacterController
+    // stepOffset alone was unreliable on solid-step boxes (Jeff could
+    // not climb), a slope collider always works up and down.
+    static void RampCollider(Transform p,Vector3 centre,float width,
+        float length,float pitchDeg){
+      var g=GameObject.CreatePrimitive(PrimitiveType.Cube);
+      g.name="StairRamp"; g.transform.SetParent(p,false);
+      g.transform.localPosition=centre;
+      g.transform.localScale=new Vector3(width,.08f,length);
+      g.transform.localRotation=Quaternion.Euler(pitchDeg,0,0);
+      g.GetComponent<Renderer>().enabled=false; }
+    static void InteriorLight(Transform p,Vector3 pos,float range=14f){
+      var l=new GameObject("InteriorLight").AddComponent<Light>();
+      l.transform.SetParent(p,false); l.transform.localPosition=pos;
+      l.type=LightType.Point; l.color=new Color(1f,.88f,.70f);
+      l.intensity=1.15f; l.range=range; l.shadows=LightShadows.None; }
     // ---- enterable building: 12x10 m, 3 floors of 3 m, roof access ----
     static void EnterableBuilding(Vector3 at){
       var b=new GameObject("EnterableBuilding").transform;
@@ -108,6 +124,7 @@ namespace Stormpier {
         // a couple of crates per floor for cover/loot feel
         Box(b,"Crate",new Vector3(-4.2f,y0+.65f,3.4f),new Vector3(1.3f,1.3f,1.3f),wood);
         Box(b,"Crate",new Vector3(-4.2f,y0+1.95f,3.4f),new Vector3(1.3f,1.3f,1.3f),wood);
+        InteriorLight(b,new Vector3(0,y0+2.7f,0));
       }
       // roof parapet + ENTER sign over the door (green, WebGL parity)
       float ry=3*FH;
@@ -134,6 +151,9 @@ namespace Stormpier {
         float top=y0+1.5f+rise*(i+1);
         Box(b,"Step",new Vector3(5.35f,(y0+top)/2f,.25f-tread*(i+.5f)),
           new Vector3(1.1f,top-y0,tread),concrete); }
+      float ang=Mathf.Atan2(1.5f,4f)*Mathf.Rad2Deg, len=Mathf.Sqrt(1.5f*1.5f+16f);
+      RampCollider(b,new Vector3(4.25f,y0+.78f,-1.75f),1.1f,len,-ang);
+      RampCollider(b,new Vector3(5.35f,y0+2.28f,-1.75f),1.1f,len,ang);
       Rail(b,new Vector3(3.72f,y0+1.0f,-3.75f),new Vector3(3.72f,y0+2.5f,.25f));
       Rail(b,new Vector3(4.82f,y0+2.5f,.25f),new Vector3(4.82f,y0+4.0f,-3.75f));
     }
@@ -168,6 +188,11 @@ namespace Stormpier {
         float top=-rise*(i+1);
         Box(s,"StairStep",new Vector3(0,(top+PY)/2f,-7.6f+tread*(i+.5f)),
           new Vector3(3.4f,top-PY,tread),concrete); }
+      float sang=Mathf.Atan2(-PY,9.9f)*Mathf.Rad2Deg;
+      RampCollider(s,new Vector3(0,PY/2f+.03f,-2.65f),3.4f,
+        Mathf.Sqrt(PY*PY+9.9f*9.9f),sang);
+      InteriorLight(s,new Vector3(-4,PY+3.6f,0),18f);
+      InteriorLight(s,new Vector3(4,PY+3.6f,0),18f);
       Rail(s,new Vector3(-1.75f,1.0f,-7.6f),new Vector3(-1.75f,PY+1.0f,2.3f));
       Rail(s,new Vector3( 1.75f,1.0f,-7.6f),new Vector3( 1.75f,PY+1.0f,2.3f));
       // sign arch over the stair entrance
