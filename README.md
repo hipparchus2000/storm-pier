@@ -1,5 +1,7 @@
 # Stormpier
 
+**[LenaOS Team showcase — everything playable in the browser](https://hipparchus2000.github.io/)**
+
 Free-roaming FPS — pier, harbour town and castle headland.
 
 ## Play now (WebGL)
