@@ -2,6 +2,8 @@
 
 **[LenaOS Team showcase — everything playable in the browser](https://hipparchus2000.github.io/)**
 
+**Support LenaOS Team:** [Ko-fi — one-off £1](https://ko-fi.com/lenaosteam) · [Patreon — £5, £15 or £100 a month](https://www.patreon.com/c/LenaOSTeam)
+
 Free-roaming FPS — pier, harbour town and castle headland.
 
 ## Play now (WebGL)
