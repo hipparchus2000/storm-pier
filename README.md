@@ -10,7 +10,7 @@ Free-roaming FPS — pier, harbour town and castle headland.
 
 GAMES - click Link to open
 
-[stormpier3](https://raw.githack.com/hipparchus2000/storm-pier/main/playable/stormpier3.html), [stormpier2](https://raw.githack.com/hipparchus2000/storm-pier/main/playable/stormpier2.html), [stormpier1](https://raw.githack.com/hipparchus2000/storm-pier/main/playable/stormpier1.html)
+[stormpier3](https://hipparchus2000.github.io/play/?app=storm-pier:playable/stormpier3.html), [stormpier2](https://hipparchus2000.github.io/play/?app=storm-pier:playable/stormpier2.html), [stormpier1](https://hipparchus2000.github.io/play/?app=storm-pier:playable/stormpier1.html)
 
 Or open `playable/stormpier3.html` in a browser — single file, no install. Pointer lock: click to play, WASD move, mouse look, Shift sprint, Space jump, right-mouse aim (tap toggles, hold works), C crouch (toggle), Esc pause.
 
